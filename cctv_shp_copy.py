@@ -708,8 +708,16 @@ class SettingsDialog(tk.Toplevel):
         self.configure(bg=self.work["win_bg"])
         self._loading = False
 
+        # 저장/취소 버튼 줄을 가장 먼저, 창 맨 아래(side=bottom)에 고정한다.
+        # pack은 먼저 배치한 위젯이 공간을 우선 확보하므로, 창이 줄어도 버튼은 항상 보이고
+        # 탭 영역만 줄어든다.
+        btns = ttk.Frame(self, padding=(12, 6, 12, 12))
+        btns.pack(side="bottom", fill="x")
+        ttk.Button(btns, text="저장", width=9, command=self.on_save).pack(side="right", padx=4)
+        ttk.Button(btns, text="취소", width=9, command=self.on_cancel).pack(side="right")
+
         self.tv = TabView(self, self.work)
-        self.tv.pack(fill="both", expand=True, padx=12, pady=(12, 4))
+        self.tv.pack(side="top", fill="both", expand=True, padx=12, pady=(12, 4))
         app.tabviews.append(self.tv)
         self.tab_basic = self.tv.add("기본 설정", padding=12)
         self.tab_color = self.tv.add("화면 색상", padding=12)
@@ -718,11 +726,6 @@ class SettingsDialog(tk.Toplevel):
         self.build_basic()
         self.build_color()
         self.build_size()
-
-        btns = ttk.Frame(self, padding=(12, 4, 12, 12))
-        btns.pack(fill="x")
-        ttk.Button(btns, text="저장", width=9, command=self.on_save).pack(side="right", padx=4)
-        ttk.Button(btns, text="취소", width=9, command=self.on_cancel).pack(side="right")
 
         self.bind("<Escape>", lambda e: self.on_cancel())
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
@@ -1148,6 +1151,12 @@ class App(tk.Tk):
             row=0, column=4, padx=3, sticky="w")
         ttk.Button(top, text="설정", width=9, command=self.open_settings).grid(row=0, column=5, sticky="e")
 
+        # --- 하단: 마지막 실행 일시. 아래 탭 영역보다 먼저 side=bottom으로 배치해서
+        #     창이 줄어도 항상 보이게 한다.
+        self.last_run_var = tk.StringVar()
+        ttk.Label(self, textvariable=self.last_run_var, anchor="w",
+                  padding=(12, 2, 12, 10)).pack(side="bottom", fill="x")
+
         # --- 진행 바
         pf = ttk.Frame(self, padding=(12, 0))
         pf.pack(fill="x")
@@ -1173,7 +1182,7 @@ class App(tk.Tk):
         self.banner_var = tk.StringVar()
         ttk.Label(cf, textvariable=self.banner_var, style="Sub.TLabel").pack(side="right")
 
-        # --- 탭: 작업 현황 / 로그
+        # --- 탭: 작업 현황 / 로그 (남는 공간만 차지하고, 창이 줄면 이 영역이 먼저 줄어든다)
         self.main_tabs = TabView(self, self.theme)
         self.main_tabs.pack(fill="both", expand=True, padx=12, pady=(8, 4))
         self.tabviews.append(self.main_tabs)
@@ -1196,10 +1205,6 @@ class App(tk.Tk):
         self.log = tk.Text(tab2, wrap="word", state="disabled", font="TkTextFont", padx=8, pady=6, bd=0)
         self.log.tag_configure("hl", font="UIBold")
         self.log.pack(fill="both", expand=True)
-
-        # --- 하단: 마지막 실행 일시
-        self.last_run_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.last_run_var, anchor="w", padding=(12, 2, 12, 10)).pack(fill="x")
 
         self.apply_theme(self.theme)
         self.update_counters()
