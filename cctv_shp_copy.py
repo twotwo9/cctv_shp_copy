@@ -107,16 +107,18 @@ def sanitize_font(raw, root):
 # ---------------- 색상 테마 (버튼/진행 바는 기본 모양 유지) ----------------
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
-# 화면 색상 탭 표시 순서: 항상 '글자색 -> 배경색' (왼쪽 열 9개 / 오른쪽 열 8개)
+# 화면 색상 탭 표시 순서: 항상 '글자색 -> 배경색'.
+# 앞의 LEFT_N개는 왼쪽 묶음(창·작업 현황·제목줄·진행 현황), 나머지는 오른쪽 묶음(로그·작업 상태).
+#   list_fg/list_bg = '작업 현황' 탭 전체(보기 줄 + 표 바탕 + 모든 줄 글씨)의 글자색/배경색
 THEME_KEYS = [
     ("win_fg", "창 글자색"),
     ("win_bg", "창 배경색"),
-    ("table_fg", "작업 현황 글자색"),
-    ("table_bg", "작업 현황 배경색"),
-    ("list_fg", "항목 영역 글자색"),
-    ("list_bg", "항목 영역 배경색"),
+    ("list_fg", "작업 현황 글자색"),
+    ("list_bg", "작업 현황 배경색"),
     ("head_fg", "제목줄 글자색"),
     ("head_bg", "제목줄 배경색"),
+    ("stat_fg", "진행 현황 글자색"),
+    ("stat_bg", "진행 현황 배경색"),
     ("tab", "선택 탭·제목 색"),
     ("log_fg", "로그 글자색"),
     ("log_bg", "로그 배경색"),
@@ -127,30 +129,42 @@ THEME_KEYS = [
     ("fail", "실패 글자색"),
     ("fail_bg", "실패 배경색"),
 ]
+LEFT_N = 9
 
 PRESETS = {
     "기본(밝게)": {
-        "win_fg": "#1f2f5c", "win_bg": "#f4f6fa", "table_fg": "#1f2f5c", "table_bg": "#ffffff",
+        "win_fg": "#1f2f5c", "win_bg": "#f4f6fa",
         "list_fg": "#222222", "list_bg": "#ffffff", "head_fg": "#1f2f5c", "head_bg": "#dce6f5",
-        "tab": "#2b5fb8", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
+        "stat_fg": "#1f2f5c", "stat_bg": "#e9eef7", "tab": "#2b5fb8",
+        "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
         "copy": "#0a7a2f", "create": "#0b5ed7", "skip": "#8a8a8a", "fail": "#c62828",
         "fail_bg": "#fdecea", "status_color": "on"},
     "다크": {
-        "win_fg": "#e6e6e6", "win_bg": "#2b2b2b", "table_fg": "#e6e6e6", "table_bg": "#1e1e1e",
+        "win_fg": "#e6e6e6", "win_bg": "#2b2b2b",
         "list_fg": "#e6e6e6", "list_bg": "#1e1e1e", "head_fg": "#f2f2f2", "head_bg": "#3d3d3d",
-        "tab": "#3b82f6", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
+        "stat_fg": "#e6e6e6", "stat_bg": "#363636", "tab": "#3b82f6",
+        "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
         "copy": "#4ade80", "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b",
         "fail_bg": "#4a1f1f", "status_color": "on"},
+    "로그와 같은 검정+노랑": {
+        "win_fg": "#1f2f5c", "win_bg": "#f4f6fa",
+        "list_fg": "#ffd93b", "list_bg": "#000000", "head_fg": "#ffd93b", "head_bg": "#333333",
+        "stat_fg": "#1f2f5c", "stat_bg": "#e9eef7", "tab": "#2b5fb8",
+        "log_fg": "#ffd93b", "log_bg": "#000000", "log_hl": "#ffffff",
+        "copy": "#4ade80", "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b",
+        "fail_bg": "#4a1f1f", "status_color": "off"},
     "고대비": {
-        "win_fg": "#000000", "win_bg": "#ffffff", "table_fg": "#000000", "table_bg": "#ffffff",
+        "win_fg": "#000000", "win_bg": "#ffffff",
         "list_fg": "#000000", "list_bg": "#ffffff", "head_fg": "#ffffff", "head_bg": "#000000",
-        "tab": "#000000", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffff00",
+        "stat_fg": "#000000", "stat_bg": "#ffffff", "tab": "#000000",
+        "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffff00",
         "copy": "#006400", "create": "#0000cd", "skip": "#555555", "fail": "#b00000",
         "fail_bg": "#ffd6d6", "status_color": "on"},
     "눈이 편한 베이지": {
-        "win_fg": "#3b3226", "win_bg": "#f4efe6", "table_fg": "#3b3226", "table_bg": "#fbf8f1",
+        "win_fg": "#3b3226", "win_bg": "#f4efe6",
         "list_fg": "#3b3226", "list_bg": "#fbf8f1", "head_fg": "#3b3226", "head_bg": "#e8dfcf",
-        "tab": "#b07a2a", "log_fg": "#3b3226", "log_bg": "#fbf8f1", "log_hl": "#b45309",
+        "stat_fg": "#3b3226", "stat_bg": "#ece4d3", "tab": "#b07a2a",
+        "log_fg": "#3b3226", "log_bg": "#fbf8f1", "log_hl": "#b45309",
         "copy": "#2f7d4f", "create": "#2a6fb0", "skip": "#9a8f80", "fail": "#b3382c",
         "fail_bg": "#f6dcd6", "status_color": "on"},
 }
@@ -172,6 +186,11 @@ def contrast_fg(c):
 def sanitize_theme(raw):
     t = dict(DEFAULT_THEME)
     if isinstance(raw, dict):
+        raw = dict(raw)
+        # 예전 설정: '작업 현황'(table_*)만 있고 '항목 영역'(list_*)이 없으면 table_*를 이어받음
+        for new, old in (("list_fg", "table_fg"), ("list_bg", "table_bg")):
+            if new not in raw and old in raw:
+                raw[new] = raw[old]
         for k in t:
             v = raw.get(k)
             if k == "status_color":
@@ -179,13 +198,14 @@ def sanitize_theme(raw):
                     t[k] = v
             elif isinstance(v, str) and HEX_RE.match(v):
                 t[k] = v.lower()
-        for new, old in (("list_fg", "table_fg"), ("list_bg", "table_bg")):
-            if new not in raw:
-                t[new] = t[old]
         if "head_fg" not in raw:
             t["head_fg"] = t["list_fg"]
         if "head_bg" not in raw:
             t["head_bg"] = mix(t["list_bg"], t["list_fg"], 0.12)
+        if "stat_fg" not in raw:
+            t["stat_fg"] = t["win_fg"]
+        if "stat_bg" not in raw:
+            t["stat_bg"] = mix(t["win_bg"], t["win_fg"], 0.06)
     return t
 
 
@@ -197,9 +217,10 @@ def guess_preset(theme):
 
 
 def tag_styles(t):
-    """작업 현황 항목(행) 스타일. 상태 x (짝수/홀수 줄) 조합마다 태그를 만들어 줄무늬를 표현."""
+    """작업 현황 항목(행) 스타일. 상태 x (짝수/홀수 줄) 조합마다 태그를 만들어 줄무늬를 표현.
+    상태별 글자색이 꺼져 있으면 모든 줄이 '작업 현황 글자색' 하나로 표시된다."""
     bg = t["list_bg"]
-    alt = mix(bg, t["list_fg"], 0.05)
+    alt = mix(bg, t["list_fg"], 0.07)
     if t.get("status_color", "on") == "on":
         fg = {"복사": t["copy"], "생성": t["create"], "생략": t["skip"], "실패": t["fail"]}
     else:
@@ -614,6 +635,24 @@ def match_filter(status, flt):
     return status == flt
 
 
+def setup_tree_field(style):
+    """Windows 기본 테마(vista)는 표의 빈 바탕을 항상 흰색으로 그려서 'fieldbackground'가 무시된다.
+    그래서 clam 테마의 표 바탕(field) 요소만 가져다 표 레이아웃에 끼워 넣는다.
+    (버튼·콤보 박스·진행 바 등 다른 위젯의 모양은 바뀌지 않는다.)"""
+    try:
+        try:
+            style.element_create("CCTV.field", "from", "clam", "Treeview.field")
+        except tk.TclError:
+            pass      # 이미 만들어져 있음
+        style.layout("Treeview", [
+            ("CCTV.field", {"sticky": "nswe", "border": "1", "children": [
+                ("Treeview.padding", {"sticky": "nswe", "children": [
+                    ("Treeview.treearea", {"sticky": "nswe"})]})]})])
+        return True
+    except Exception:
+        return False
+
+
 class TreeHeader(tk.Frame):
     """표 위의 제목줄(시각/작업/상태/파일...). 기본 표 머리글은 색을 바꿀 수 없어 직접 그린다."""
 
@@ -709,8 +748,6 @@ class SettingsDialog(tk.Toplevel):
         self._loading = False
 
         # 저장/취소 버튼 줄을 가장 먼저, 창 맨 아래(side=bottom)에 고정한다.
-        # pack은 먼저 배치한 위젯이 공간을 우선 확보하므로, 창이 줄어도 버튼은 항상 보이고
-        # 탭 영역만 줄어든다.
         btns = ttk.Frame(self, padding=(12, 6, 12, 12))
         btns.pack(side="bottom", fill="x")
         ttk.Button(btns, text="저장", width=9, command=self.on_save).pack(side="right", padx=4)
@@ -738,7 +775,7 @@ class SettingsDialog(tk.Toplevel):
         self.deiconify()
         self.grab_set()
 
-    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정 (가로로만 늘어나고 줄 간격은 촘촘하게)
+    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정
     def build_basic(self):
         ybox = ttk.LabelFrame(self.tab_basic, text="작업 연도", padding=(10, 6))
         ybox.pack(fill="x")
@@ -794,8 +831,6 @@ class SettingsDialog(tk.Toplevel):
             self.pvars[key].set(os.path.normpath(path))
 
     # ----- 화면 색상 탭: 항상 글자색 -> 배경색 순서.
-    # 왼쪽(창·표·제목줄) / 오른쪽(로그·상태) 두 묶음을 넓은 간격 + 세로 구분선으로 나누고,
-    # 글자색/배경색 한 쌍마다 위쪽 여백을 줘서 쌍 단위로 구분되게 한다. 줄 간격은 촘촘하게.
     def build_color(self):
         cbox = ttk.LabelFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)",
                               padding=(12, 6))
@@ -803,33 +838,35 @@ class SettingsDialog(tk.Toplevel):
 
         ttk.Label(cbox, text="프리셋").grid(row=0, column=0, sticky="w")
         self.preset_var = tk.StringVar(value=guess_preset(self.work))
-        pcb = ttk.Combobox(cbox, textvariable=self.preset_var, state="readonly", width=18,
+        pcb = ttk.Combobox(cbox, textvariable=self.preset_var, state="readonly", width=22,
                            values=list(PRESETS) + [CUSTOM_PRESET])
         pcb.grid(row=0, column=1, columnspan=2, sticky="w", padx=8, pady=(0, 4))
         pcb.bind("<<ComboboxSelected>>", lambda e: self.on_preset())
         ttk.Button(cbox, text="색상 기본값", command=lambda: self.set_preset("기본(밝게)")).grid(
             row=0, column=3, sticky="w", pady=(0, 4))
 
-        ttk.Label(cbox, text="창 · 표 · 제목줄", font="UIBold").grid(
+        ttk.Label(cbox, text="창 · 작업 현황 · 제목줄 · 진행 현황", font="UIBold").grid(
             row=1, column=0, columnspan=4, sticky="w", pady=(2, 0))
         ttk.Label(cbox, text="로그 · 작업 상태", font="UIBold").grid(
             row=1, column=5, columnspan=4, sticky="w", pady=(2, 0))
 
         self.cvars = {}
         self.swatches = {}
-        half = (len(THEME_KEYS) + 1) // 2
         for c in (0, 5):
-            cbox.columnconfigure(c, minsize=150)       # 항목 이름 칸 폭 고정
-            cbox.columnconfigure(c + 2, weight=1)      # 입력 칸이 남는 가로 공간을 흡수
-        cbox.columnconfigure(4, minsize=70)            # 두 묶음 사이 넓은 간격
+            cbox.columnconfigure(c, minsize=150)
+            cbox.columnconfigure(c + 2, weight=1)
+        cbox.columnconfigure(4, minsize=70)
+        right_n = len(THEME_KEYS) - LEFT_N
         ttk.Separator(cbox, orient="vertical").grid(
-            row=1, column=4, rowspan=half + 1, sticky="ns", padx=30)
+            row=1, column=4, rowspan=max(LEFT_N, right_n) + 1, sticky="ns", padx=30)
 
+        single_gap = ("tab", "log_hl", "copy")
         for idx, (key, label) in enumerate(THEME_KEYS):
-            block, pos = divmod(idx, half)
+            block = 0 if idx < LEFT_N else 1
+            pos = idx if block == 0 else idx - LEFT_N
             r = pos + 2
             c = block * 5
-            top_gap = 7 if (pos % 2 == 0 and pos > 0) else 1     # 글자색/배경색 쌍 사이만 살짝 띄움
+            top_gap = 7 if (pos > 0 and (key.endswith("_fg") or key in single_gap)) else 1
             ttk.Label(cbox, text=label).grid(row=r, column=c, sticky="w", pady=(top_gap, 1))
             sw = tk.Label(cbox, width=3, bg=self.work[key], relief="solid", bd=1)
             sw.grid(row=r, column=c + 1, padx=6, pady=(top_gap, 1))
@@ -860,18 +897,20 @@ class SettingsDialog(tk.Toplevel):
         scb.grid(row=1, column=1, padx=8, pady=1, sticky="w")
         scb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
 
-        obox = ttk.LabelFrame(bottom, text="작업 현황 항목 옵션", padding=(10, 6))
+        obox = ttk.LabelFrame(bottom, text="작업 현황 탭 옵션", padding=(10, 6))
         obox.pack(side="left", fill="both", expand=True, padx=(6, 0))
         self.sc_var = tk.BooleanVar(value=(self.work.get("status_color", "on") == "on"))
         ttk.Checkbutton(obox, text="상태별 글자색 사용 (복사·생성·생략·실패)",
                         variable=self.sc_var, command=self.on_status_color).pack(anchor="w")
-        ttk.Label(obox, text="끄면 '항목 영역 글자색' 하나로 표시되고,\n실패 항목은 배경색으로만 구분됩니다.",
+        ttk.Label(obox, text="끄면 모든 줄이 '작업 현황 글자색' 하나로 표시됩니다.\n"
+                             "('작업 현황 글자색'을 바꾸면 자동으로 꺼집니다)",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
         ttk.Label(self.tab_color,
-                  text="※ 제목줄 = 표 맨 위 줄 / 항목 영역 = 파일 목록 / 작업 현황 = 표 바깥 바탕·보기 줄 / "
-                       "선택 탭·제목 색 = 선택된 탭과 창 제목\n"
-                       "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
+                  text="※ 작업 현황 = 메인 화면 '작업 현황' 탭 전체(보기 줄·표의 빈 바탕·파일 목록 글씨) / "
+                       "제목줄 = 표 맨 위 줄 / 선택 탭·제목 색 = 선택된 탭과 창 제목\n"
+                       "※ 진행 현황 = 진행 문구('[1/3] 병합 …')·복사/생략/실패 숫자·마지막 실행 줄이 놓인 바탕과 글자\n"
+                       "※ '로그' 탭 색은 오른쪽 '로그 글자색 / 로그 배경색'에서 바꿉니다. 버튼과 진행 바는 기본 모양을 유지합니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(8, 0))
 
     # ----- 창 크기 탭 (가로로만 늘어나고, 줄 사이 세로 간격은 촘촘하게 유지)
@@ -972,6 +1011,10 @@ class SettingsDialog(tk.Toplevel):
         if HEX_RE.match(v):
             self.work[key] = v.lower()
             self.swatches[key].configure(bg=v)
+            # '작업 현황 글자색'을 바꾸면 그 색이 바로 보이도록 상태별 글자색을 끈다
+            if key == "list_fg" and self.work.get("status_color") == "on":
+                self.work["status_color"] = "off"
+                self.sc_var.set(False)
             self.preset_var.set(guess_preset(self.work))
             self.preview()
 
@@ -1124,6 +1167,7 @@ class App(tk.Tk):
         self.run = None
 
         self.style = ttk.Style(self)   # 기본 테마 유지 (버튼/진행 바 모양 변경 없음)
+        setup_tree_field(self.style)   # 표의 빈 바탕(흰색)도 색을 바꿀 수 있게 함
         self.apply_font(self.font)
 
         # --- 창 제목 (driving_log 스타일: 크고 굵은 파란 제목)
@@ -1151,11 +1195,10 @@ class App(tk.Tk):
             row=0, column=4, padx=3, sticky="w")
         ttk.Button(top, text="설정", width=9, command=self.open_settings).grid(row=0, column=5, sticky="e")
 
-        # --- 하단: 마지막 실행 일시. 아래 탭 영역보다 먼저 side=bottom으로 배치해서
-        #     창이 줄어도 항상 보이게 한다.
+        # --- 하단: 마지막 실행 줄 (side=bottom 으로 먼저 배치해 창이 줄어도 항상 보이게 함)
         self.last_run_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.last_run_var, anchor="w",
-                  padding=(12, 2, 12, 10)).pack(side="bottom", fill="x")
+        ttk.Label(self, textvariable=self.last_run_var, style="Panel.TLabel", anchor="w",
+                  padding=(12, 6)).pack(side="bottom", fill="x", padx=12, pady=(0, 10))
 
         # --- 진행 바
         pf = ttk.Frame(self, padding=(12, 0))
@@ -1166,21 +1209,22 @@ class App(tk.Tk):
         self.pct_var = tk.StringVar(value="0.0%")
         ttk.Label(pf, textvariable=self.pct_var, width=7, anchor="e", font="UIBold").grid(
             row=0, column=1, padx=(8, 0))
-        self.status_var = tk.StringVar(value="대기 중")
-        ttk.Label(pf, textvariable=self.status_var, style="Sub.TLabel").grid(
-            row=1, column=0, columnspan=2, sticky="w", pady=(3, 6))
 
-        # --- 요약 카운터
-        cf = ttk.Frame(self, padding=(12, 0))
-        cf.pack(fill="x")
+        # --- 진행 현황 패널: 진행 문구 + 복사/생략/실패 숫자 (진행 현황 색 적용)
+        panel = ttk.Frame(self, style="Panel.TFrame", padding=(12, 6))
+        panel.pack(fill="x", padx=12, pady=(6, 0))
+        self.status_var = tk.StringVar(value="대기 중")
+        ttk.Label(panel, textvariable=self.status_var, style="Panel.TLabel").pack(anchor="w")
+        cf = ttk.Frame(panel, style="Panel.TFrame")
+        cf.pack(fill="x", pady=(4, 0))
         self.cnt_vars = {k: tk.StringVar() for k in self.counts}
         self.cnt_labels = {}
         for k in ("복사", "생략", "실패"):
-            lb = ttk.Label(cf, textvariable=self.cnt_vars[k], font="UIBold")
+            lb = ttk.Label(cf, textvariable=self.cnt_vars[k], style="Panel.TLabel", font="UIBold")
             lb.pack(side="left", padx=(0, 20))
             self.cnt_labels[k] = lb
         self.banner_var = tk.StringVar()
-        ttk.Label(cf, textvariable=self.banner_var, style="Sub.TLabel").pack(side="right")
+        ttk.Label(cf, textvariable=self.banner_var, style="PanelSub.TLabel").pack(side="right")
 
         # --- 탭: 작업 현황 / 로그 (남는 공간만 차지하고, 창이 줄면 이 영역이 먼저 줄어든다)
         self.main_tabs = TabView(self, self.theme)
@@ -1249,8 +1293,8 @@ class App(tk.Tk):
         self.theme = dict(t)
         st = self.style
         bg, fg = t["win_bg"], t["win_fg"]
-        tbg, tfg = t["table_bg"], t["table_fg"]
-        lbg, lfg = t["list_bg"], t["list_fg"]
+        lbg, lfg = t["list_bg"], t["list_fg"]        # '작업 현황' 탭 전체의 배경/글자
+        sbg, sfg = t["stat_bg"], t["stat_fg"]
         sub = mix(fg, bg, 0.35)
         rowh = max(22, int(self.font["size"] * 2.4))
 
@@ -1264,11 +1308,18 @@ class App(tk.Tk):
         st.configure("TCheckbutton", background=bg, foreground=fg)
         st.configure("TSeparator", background=mix(fg, bg, 0.6))
 
-        st.configure("Status.TFrame", background=tbg)
-        st.configure("Status.TLabel", background=tbg, foreground=tfg)
-        st.configure("Status.TCheckbutton", background=tbg, foreground=tfg)
+        # 진행 현황 영역 (진행 문구 / 복사·생략·실패 숫자 / 마지막 실행 줄)
+        st.configure("Panel.TFrame", background=sbg)
+        st.configure("Panel.TLabel", background=sbg, foreground=sfg)
+        st.configure("PanelSub.TLabel", background=sbg, foreground=mix(sfg, sbg, 0.35))
+
+        # '작업 현황' 탭: 보기 줄 + 표 바탕(빈 영역 포함) + 파일 목록 글씨가 같은 글자/배경 색을 따른다
+        st.configure("Status.TFrame", background=lbg)
+        st.configure("Status.TLabel", background=lbg, foreground=lfg)
+        st.configure("Status.TCheckbutton", background=lbg, foreground=lfg)
         st.configure("Treeview", background=lbg, fieldbackground=lbg, foreground=lfg, rowheight=rowh)
-        st.map("Treeview", background=[("selected", "#3875d7")], foreground=[("selected", "#ffffff")])
+        st.map("Treeview", background=[("selected", "#3875d7")], foreground=[("selected", "#ffffff")],
+               fieldbackground=[("disabled", lbg), ("!disabled", lbg)])
 
         self.log.configure(bg=t["log_bg"], fg=t["log_fg"], insertbackground=t["log_fg"])
         self.log.tag_configure("hl", foreground=t["log_hl"])

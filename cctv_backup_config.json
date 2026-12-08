@@ -1,5 +1,30 @@
 {
- "history": {},
+ "history": {
+  "cur_gpkg": [
+   "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\00-기동반 촬영\\CCTV촬영구간 {year}년.gpkg"
+  ],
+  "prev_gpkg": [
+   "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg"
+  ],
+  "out_gpkg": [
+   "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg"
+  ],
+  "video_src": [
+   "Z:\\01-CCTV촬영\\01-기동반\\{year}년"
+  ],
+  "video_dst": [
+   "G:\\내 드라이브\\01-출장소 공유폴더\\03-CCTV영상\\{year}년"
+  ],
+  "log_dir": [
+   "Z:\\01-CCTV촬영\\01-기동반\\00-복사이력_log파일"
+  ],
+  "gis_dst": [
+   "G:\\내 드라이브\\01-출장소 공유폴더\\06-GIS자료"
+  ],
+  "shp_src": [
+   "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년"
+  ]
+ },
  "last": {
   "cur_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\00-기동반 촬영\\CCTV촬영구간 {year}년.gpkg",
   "prev_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg",
@@ -14,23 +39,23 @@
   "year": 2026
  },
  "theme": {
-  "win_fg": "#1f2f5c",
-  "win_bg": "#f4f6fa",
-  "table_fg": "#1f2f5c",
-  "table_bg": "#ffffff",
-  "list_fg": "#222222",
-  "list_bg": "#ffffff",
-  "head_fg": "#1f2f5c",
-  "head_bg": "#dce6f5",
-  "tab": "#2b5fb8",
-  "log_fg": "#ffffff",
-  "log_bg": "#000000",
-  "log_hl": "#ffd93b",
-  "copy": "#0a7a2f",
-  "create": "#0b5ed7",
-  "skip": "#8a8a8a",
-  "fail": "#c62828",
-  "fail_bg": "#fdecea",
+  "win_fg": "#3b3226",
+  "win_bg": "#f4efe6",
+  "list_fg": "#3b3226",
+  "list_bg": "#fbf8f1",
+  "head_fg": "#3b3226",
+  "head_bg": "#e8dfcf",
+  "stat_fg": "#3b3226",
+  "stat_bg": "#ece4d3",
+  "tab": "#b07a2a",
+  "log_fg": "#3b3226",
+  "log_bg": "#fbf8f1",
+  "log_hl": "#b45309",
+  "copy": "#2f7d4f",
+  "create": "#2a6fb0",
+  "skip": "#9a8f80",
+  "fail": "#b3382c",
+  "fail_bg": "#f6dcd6",
   "status_color": "on"
  },
  "font": {
@@ -51,5 +76,5 @@
    560
   ]
  },
- "win_auto": false
+ "win_auto": true
 }
