@@ -9,6 +9,7 @@ import json
 import queue
 import threading
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import ttk, messagebox, filedialog, colorchooser
 
 
@@ -38,10 +39,45 @@ def clamp_year(y):
     return max(YEAR_MIN, min(YEAR_MAX, int(y)))
 
 
+# ---------------- 글꼴 (driving_log 스타일: 맑은 고딕 10pt 기준) ----------------
+FONT_CANDIDATES = ["맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic",
+                   "Noto Sans CJK KR", "Noto Sans KR", "Segoe UI", "Arial"]
+FONT_SIZES = [9, 10, 11, 12, 13, 14]
+DEFAULT_FONT_SIZE = 10
+
+
+def installed_families(root):
+    fams = set(tkfont.families(root))
+    return [f for f in FONT_CANDIDATES if f in fams]
+
+
+def pick_font_family(root):
+    avail = installed_families(root)
+    if avail:
+        return avail[0]
+    return tkfont.nametofont("TkDefaultFont").actual("family")
+
+
+def sanitize_font(raw, root):
+    avail = installed_families(root)
+    default_family = pick_font_family(root)
+    fam, size = default_family, DEFAULT_FONT_SIZE
+    if isinstance(raw, dict):
+        if raw.get("family") in avail:
+            fam = raw["family"]
+        try:
+            s = int(raw.get("size", DEFAULT_FONT_SIZE))
+            if s in FONT_SIZES:
+                size = s
+        except (TypeError, ValueError):
+            pass
+    return {"family": fam, "size": size}
+
+
 # ---------------- 색상 테마 (버튼/진행 바는 기본 모양 유지) ----------------
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
-# 화면 색상 탭 표시 순서: 항상 '글자색 -> 배경색' (왼쪽 열 8개 / 오른쪽 열 8개)
+# 화면 색상 탭 표시 순서: 항상 '글자색 -> 배경색' (왼쪽 열 9개 / 오른쪽 열 8개)
 THEME_KEYS = [
     ("win_fg", "창 글자색"),
     ("win_bg", "창 배경색"),
@@ -51,9 +87,10 @@ THEME_KEYS = [
     ("list_bg", "항목 영역 배경색"),
     ("head_fg", "제목줄 글자색"),
     ("head_bg", "제목줄 배경색"),
-    ("tab", "선택 탭 색"),
+    ("tab", "선택 탭·제목 색"),
     ("log_fg", "로그 글자색"),
     ("log_bg", "로그 배경색"),
+    ("log_hl", "로그 강조 글자색"),
     ("copy", "복사 글자색"),
     ("create", "생성 글자색"),
     ("skip", "생략 글자색"),
@@ -63,29 +100,29 @@ THEME_KEYS = [
 
 PRESETS = {
     "기본(밝게)": {
-        "win_fg": "#1a1a1a", "win_bg": "#f0f0f0", "table_fg": "#1a1a1a", "table_bg": "#ffffff",
-        "list_fg": "#1a1a1a", "list_bg": "#ffffff", "head_fg": "#1a1a1a", "head_bg": "#e3e6ea",
-        "tab": "#2563eb", "log_fg": "#1a1a1a", "log_bg": "#ffffff", "copy": "#0a7a2f",
-        "create": "#0b5ed7", "skip": "#8a8a8a", "fail": "#c62828", "fail_bg": "#fdecea",
-        "status_color": "on"},
+        "win_fg": "#1f2f5c", "win_bg": "#f4f6fa", "table_fg": "#1f2f5c", "table_bg": "#ffffff",
+        "list_fg": "#222222", "list_bg": "#ffffff", "head_fg": "#1f2f5c", "head_bg": "#dce6f5",
+        "tab": "#2b5fb8", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
+        "copy": "#0a7a2f", "create": "#0b5ed7", "skip": "#8a8a8a", "fail": "#c62828",
+        "fail_bg": "#fdecea", "status_color": "on"},
     "다크": {
         "win_fg": "#e6e6e6", "win_bg": "#2b2b2b", "table_fg": "#e6e6e6", "table_bg": "#1e1e1e",
         "list_fg": "#e6e6e6", "list_bg": "#1e1e1e", "head_fg": "#f2f2f2", "head_bg": "#3d3d3d",
-        "tab": "#3b82f6", "log_fg": "#d4d4d4", "log_bg": "#1e1e1e", "copy": "#4ade80",
-        "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b", "fail_bg": "#4a1f1f",
-        "status_color": "on"},
+        "tab": "#3b82f6", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
+        "copy": "#4ade80", "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b",
+        "fail_bg": "#4a1f1f", "status_color": "on"},
     "고대비": {
         "win_fg": "#000000", "win_bg": "#ffffff", "table_fg": "#000000", "table_bg": "#ffffff",
         "list_fg": "#000000", "list_bg": "#ffffff", "head_fg": "#ffffff", "head_bg": "#000000",
-        "tab": "#000000", "log_fg": "#ffffff", "log_bg": "#000000", "copy": "#006400",
-        "create": "#0000cd", "skip": "#555555", "fail": "#b00000", "fail_bg": "#ffd6d6",
-        "status_color": "on"},
+        "tab": "#000000", "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffff00",
+        "copy": "#006400", "create": "#0000cd", "skip": "#555555", "fail": "#b00000",
+        "fail_bg": "#ffd6d6", "status_color": "on"},
     "눈이 편한 베이지": {
         "win_fg": "#3b3226", "win_bg": "#f4efe6", "table_fg": "#3b3226", "table_bg": "#fbf8f1",
         "list_fg": "#3b3226", "list_bg": "#fbf8f1", "head_fg": "#3b3226", "head_bg": "#e8dfcf",
-        "tab": "#b07a2a", "log_fg": "#3b3226", "log_bg": "#fbf8f1", "copy": "#2f7d4f",
-        "create": "#2a6fb0", "skip": "#9a8f80", "fail": "#b3382c", "fail_bg": "#f6dcd6",
-        "status_color": "on"},
+        "tab": "#b07a2a", "log_fg": "#3b3226", "log_bg": "#fbf8f1", "log_hl": "#b45309",
+        "copy": "#2f7d4f", "create": "#2a6fb0", "skip": "#9a8f80", "fail": "#b3382c",
+        "fail_bg": "#f6dcd6", "status_color": "on"},
 }
 CUSTOM_PRESET = "사용자 지정"
 DEFAULT_THEME = PRESETS["기본(밝게)"]
@@ -112,7 +149,6 @@ def sanitize_theme(raw):
                     t[k] = v
             elif isinstance(v, str) and HEX_RE.match(v):
                 t[k] = v.lower()
-        # 예전 설정에 없는 항목은 기존 색에서 자연스럽게 이어받음
         for new, old in (("list_fg", "table_fg"), ("list_bg", "table_bg")):
             if new not in raw:
                 t[new] = t[old]
@@ -131,25 +167,25 @@ def guess_preset(theme):
 
 
 def tag_styles(t):
-    """작업 현황 항목(행) 스타일. 모든 행에 배경/글자색을 직접 지정해 확실히 반영되게 함."""
+    """작업 현황 항목(행) 스타일. 상태 x (짝수/홀수 줄) 조합마다 태그를 만들어 줄무늬를 표현."""
     bg = t["list_bg"]
+    alt = mix(bg, t["list_fg"], 0.05)
     if t.get("status_color", "on") == "on":
         fg = {"복사": t["copy"], "생성": t["create"], "생략": t["skip"], "실패": t["fail"]}
     else:
         fg = {k: t["list_fg"] for k in ("복사", "생성", "생략", "실패")}
-    return {
-        "복사": {"foreground": fg["복사"], "background": bg},
-        "생성": {"foreground": fg["생성"], "background": bg},
-        "생략": {"foreground": fg["생략"], "background": bg},
-        "실패": {"foreground": fg["실패"], "background": t["fail_bg"]},
-    }
+    out = {}
+    for st in ("복사", "생성", "생략", "실패"):
+        for par, b in ((0, bg), (1, alt)):
+            out[f"{st}|{par}"] = {"foreground": fg[st],
+                                  "background": t["fail_bg"] if st == "실패" else b}
+    return out
 
 
 # ---------------- 구분이 뚜렷한 탭 위젯 ----------------
 class TabView(tk.Frame):
-    """선택된 탭은 강조색 배경 + 흰/검정 굵은 글자, 나머지는 회색 배경. 내용 영역에 강조색 테두리.
-    모든 탭 내용을 같은 자리에 겹쳐 두고(grid) 선택한 것만 위로 올리는 방식이라,
-    처음 열 때부터 모든 탭이 완전히 그려져 있다 (첫 선택 때 배경이 비는 현상 방지)."""
+    """선택된 탭은 강조색 배경, 나머지는 제목줄 색(연한 파랑) 배경 + 은은한 글자.
+    모든 탭 내용을 같은 자리에 겹쳐 두고(grid) 선택한 것만 위로 올려, 처음부터 완전히 그려지게 한다."""
 
     def __init__(self, parent, theme):
         super().__init__(parent)
@@ -167,14 +203,14 @@ class TabView(tk.Frame):
     def add(self, text, padding=8, style="TFrame"):
         frame = ttk.Frame(self.body, padding=padding, style=style)
         frame.grid(row=0, column=0, sticky="nsew")
-        lbl = tk.Label(self.bar, text=text, font=("", 10, "bold"), padx=20, pady=7, cursor="hand2")
+        lbl = tk.Label(self.bar, text=text, font="UIBold", padx=22, pady=8, cursor="hand2")
         lbl.pack(side="left", padx=(0, 4))
         lbl.bind("<Button-1>", lambda e, f=frame: self.select(f))
         self.tabs.append((lbl, frame))
         if self.current is None:
             self.select(frame)
         else:
-            self.current.tkraise()      # 새로 추가된 탭이 위로 올라오지 않게 현재 탭 유지
+            self.current.tkraise()
         return frame
 
     def select(self, frame):
@@ -186,7 +222,8 @@ class TabView(tk.Frame):
     def restyle(self, theme):
         self.theme = dict(theme)
         accent = theme["tab"]
-        idle = mix(theme["win_bg"], theme["win_fg"], 0.12)
+        idle_bg = theme["head_bg"]
+        idle_fg = mix(theme["head_fg"], theme["head_bg"], 0.35)
         self.configure(bg=theme["win_bg"])
         self.bar.configure(bg=theme["win_bg"])
         self.body.configure(bg=theme["win_bg"], highlightbackground=accent, highlightcolor=accent)
@@ -194,7 +231,7 @@ class TabView(tk.Frame):
             if f is self.current:
                 lbl.configure(bg=accent, fg=contrast_fg(accent))
             else:
-                lbl.configure(bg=idle, fg=theme["win_fg"])
+                lbl.configure(bg=idle_bg, fg=idle_fg)
 
 
 # ---------------- 공통 헬퍼 ----------------
@@ -529,13 +566,14 @@ class QueueWriter:
         pass
 
 
-# ---------------- 현황 표 (Treeview + 색 지정 가능한 제목줄) ----------------
+# ---------------- 현황 표 (Treeview + 색 지정 가능한 제목줄 + 줄무늬) ----------------
 FILTERS = ["전체", "복사", "생략", "실패"]
-HEADER_H = 26
+HEADER_H = 28
 TREE_COLS = [("time", "시각", 70, "center"), ("task", "작업", 80, "center"),
              ("status", "상태", 60, "center"), ("file", "파일", 420, "w"),
              ("size", "크기", 80, "e"), ("note", "비고", 220, "w")]
 ANCHOR_MAP = {"center": "center", "w": "w", "e": "e"}
+LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[복사 실패\]|\[설정 저장|-{10,})")
 
 
 def match_filter(status, flt):
@@ -547,20 +585,20 @@ def match_filter(status, flt):
 
 
 class TreeHeader(tk.Frame):
-    """표 위의 제목줄(시각/작업/상태/파일...). 기본 표 머리글은 색을 바꿀 수 없어 직접 그린다.
-    표 열 너비와 가로 스크롤 위치를 따라가며 정렬된다."""
+    """표 위의 제목줄(시각/작업/상태/파일...). 기본 표 머리글은 색을 바꿀 수 없어 직접 그린다."""
 
     def __init__(self, parent, tree, theme):
         super().__init__(parent, height=HEADER_H)
         self.tree = tree
         self.labels = []
         for col, text, _, anchor in TREE_COLS:
-            lbl = tk.Label(self, text=text, font=("", 9, "bold"), anchor=ANCHOR_MAP[anchor],
-                           padx=6, bd=0)
+            lbl = tk.Label(self, text=text, font="UIBold", anchor=ANCHOR_MAP[anchor], padx=8, bd=0)
             self.labels.append((col, lbl))
         self.restyle(theme)
 
     def sync(self):
+        h = HEADER_H
+        self.configure(height=h)
         widths = [int(self.tree.column(c, "width")) for c, _ in self.labels]
         total = sum(widths)
         try:
@@ -569,11 +607,11 @@ class TreeHeader(tk.Frame):
             off = 0
         x = -off
         for (_, lbl), w in zip(self.labels, widths):
-            lbl.place(x=x, y=0, width=max(w - 1, 1), height=HEADER_H)
+            lbl.place(x=x, y=0, width=max(w - 1, 1), height=h)
             x += w
 
     def restyle(self, theme):
-        self.configure(bg=mix(theme["head_bg"], theme["head_fg"], 0.3))   # 칸 사이 구분선 색
+        self.configure(bg=mix(theme["head_bg"], theme["head_fg"], 0.3))
         for _, lbl in self.labels:
             lbl.configure(bg=theme["head_bg"], fg=theme["head_fg"])
 
@@ -588,6 +626,7 @@ def make_tree(parent, theme):
         tree.column(c, width=w, anchor=a, stretch=(c in ("file", "note")))
     for tag, cfg in tag_styles(theme).items():
         tree.tag_configure(tag, **cfg)
+    tree.row_n = 0
 
     header = TreeHeader(frame, tree, theme)
     vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
@@ -609,10 +648,17 @@ def make_tree(parent, theme):
     return frame, tree
 
 
+def clear_tree(tree):
+    tree.delete(*tree.get_children())
+    tree.row_n = 0
+
+
 def insert_rec(tree, rec, see=False):
     t, task, status, rel, size, note = rec
+    tag = f"{status}|{tree.row_n % 2}"
+    tree.row_n += 1
     iid = tree.insert("", "end", values=(t, task, status, rel, fmt_size(size) if size else "", note),
-                      tags=(status,))
+                      tags=(tag,))
     if see:
         tree.see(iid)
 
@@ -627,29 +673,31 @@ class SettingsDialog(tk.Toplevel):
         self.transient(app)
         self.orig_theme = dict(app.theme)
         self.work = dict(app.theme)
+        self.orig_font = dict(app.font)
+        self.work_font = dict(app.font)
         self.configure(bg=self.work["win_bg"])
         self._loading = False
 
         self.tv = TabView(self, self.work)
-        self.tv.pack(fill="both", expand=True, padx=10, pady=(10, 4))
+        self.tv.pack(fill="both", expand=True, padx=12, pady=(12, 4))
         app.tabviews.append(self.tv)
-        self.tab_basic = self.tv.add("기본 설정", padding=12)
-        self.tab_color = self.tv.add("화면 색상", padding=12)
+        self.tab_basic = self.tv.add("기본 설정", padding=14)
+        self.tab_color = self.tv.add("화면 색상", padding=14)
 
         self.build_basic()
         self.build_color()
 
-        btns = ttk.Frame(self, padding=(10, 4, 10, 10))
+        btns = ttk.Frame(self, padding=(12, 4, 12, 12))
         btns.pack(fill="x")
-        ttk.Button(btns, text="저장", command=self.on_save).pack(side="right", padx=4)
-        ttk.Button(btns, text="취소", command=self.on_cancel).pack(side="right")
+        ttk.Button(btns, text="저장", width=9, command=self.on_save).pack(side="right", padx=4)
+        ttk.Button(btns, text="취소", width=9, command=self.on_cancel).pack(side="right")
 
         self.bind("<Escape>", lambda e: self.on_cancel())
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
 
         self.tv.select(self.tab_basic)
-        self.update_idletasks()          # 두 탭 모두 표시 전에 레이아웃/배경을 미리 완성
-        center_on_parent(self, app, 980, 680)
+        self.update_idletasks()
+        center_on_parent(self, app, 1020, 740)
         self.deiconify()
         self.grab_set()
 
@@ -671,12 +719,12 @@ class SettingsDialog(tk.Toplevel):
         self.pvars = {}
         self.pcombos = {}
         for r, (key, (label, default, kind)) in enumerate(SETTINGS.items()):
-            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=2)
+            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=3)
             var = tk.StringVar(value=self.app.settings[key])
             hist = self.app.cfg["history"].get(key, [])
             cb = ttk.Combobox(box, textvariable=var,
                               values=list(dict.fromkeys([var.get(), default] + hist)))
-            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=2)
+            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=3)
             ttk.Button(box, text="찾아보기", width=9,
                        command=lambda k=key, kd=kind: self.browse(k, kd)).grid(row=r, column=2)
             ttk.Button(box, text="기본값", width=7,
@@ -726,7 +774,7 @@ class SettingsDialog(tk.Toplevel):
         for idx, (key, label) in enumerate(THEME_KEYS):
             r = idx % half + 1
             c = (idx // half) * 5
-            ttk.Label(cbox, text=label).grid(row=r, column=c, sticky="w", pady=3, padx=(0, 6))
+            ttk.Label(cbox, text=label).grid(row=r, column=c, sticky="w", pady=2, padx=(0, 6))
             sw = tk.Label(cbox, width=3, bg=self.work[key], relief="solid", bd=1)
             sw.grid(row=r, column=c + 1, padx=4)
             var = tk.StringVar(value=self.work[key])
@@ -737,23 +785,46 @@ class SettingsDialog(tk.Toplevel):
             self.cvars[key] = var
             self.swatches[key] = sw
 
-        obox = ttk.LabelFrame(self.tab_color, text="작업 현황 항목 옵션", padding=10)
-        obox.pack(fill="x", pady=(10, 0))
+        bottom = ttk.Frame(self.tab_color)
+        bottom.pack(fill="x", pady=(10, 0))
+
+        fbox = ttk.LabelFrame(bottom, text="글꼴", padding=10)
+        fbox.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        ttk.Label(fbox, text="글꼴").grid(row=0, column=0, sticky="w")
+        self.font_var = tk.StringVar(value=self.work_font["family"])
+        fam_values = list(dict.fromkeys(self.app.font_choices + [self.work_font["family"]]))
+        fcb = ttk.Combobox(fbox, textvariable=self.font_var, values=fam_values, state="readonly", width=20)
+        fcb.grid(row=0, column=1, padx=8, pady=2, sticky="w")
+        fcb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
+        ttk.Label(fbox, text="크기").grid(row=1, column=0, sticky="w")
+        self.size_var = tk.StringVar(value=str(self.work_font["size"]))
+        scb = ttk.Combobox(fbox, textvariable=self.size_var, values=[str(s) for s in FONT_SIZES],
+                           state="readonly", width=6)
+        scb.grid(row=1, column=1, padx=8, pady=2, sticky="w")
+        scb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
+
+        obox = ttk.LabelFrame(bottom, text="작업 현황 항목 옵션", padding=10)
+        obox.pack(side="left", fill="both", expand=True, padx=(6, 0))
         self.sc_var = tk.BooleanVar(value=(self.work.get("status_color", "on") == "on"))
-        ttk.Checkbutton(obox, text="상태별 글자색 사용 (복사·생성·생략·실패 색으로 표시)",
+        ttk.Checkbutton(obox, text="상태별 글자색 사용 (복사·생성·생략·실패)",
                         variable=self.sc_var, command=self.on_status_color).pack(anchor="w")
-        ttk.Label(obox, text="끄면 모든 항목이 '항목 영역 글자색' 하나로 표시됩니다. 실패 항목은 배경색으로만 구분됩니다.",
-                  style="Sub.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(obox, text="끄면 '항목 영역 글자색' 하나로 표시되고,\n실패 항목은 배경색으로만 구분됩니다.",
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(4, 0))
 
         ttk.Label(self.tab_color,
-                  text="※ 제목줄 = 표 맨 위의 시각·작업·상태·파일·크기·비고 줄 / 항목 영역 = 파일 목록이 보이는 곳\n"
-                       "※ 작업 현황 = 표 바깥의 탭 바탕·보기 줄 / 버튼과 진행 바는 기본 모양 유지(색상 대상 아님)",
+                  text="※ 제목줄 = 표 맨 위 줄 / 항목 영역 = 파일 목록 / 작업 현황 = 표 바깥 바탕·보기 줄 / "
+                       "선택 탭·제목 색 = 선택된 탭과 창 제목\n"
+                       "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
 
     def choose(self, key):
         res = colorchooser.askcolor(color=self.work[key], parent=self, title="색상 선택")
         if res and res[1]:
             self.cvars[key].set(res[1].lower())
+
+    def on_font_change(self):
+        self.work_font = {"family": self.font_var.get(), "size": int(self.size_var.get())}
+        self.app.apply_font(self.work_font)
 
     def on_status_color(self):
         self.work["status_color"] = "on" if self.sc_var.get() else "off"
@@ -793,6 +864,7 @@ class SettingsDialog(tk.Toplevel):
 
     # ----- 저장 / 취소
     def on_cancel(self):
+        self.app.apply_font(self.orig_font)
         self.app.apply_theme(self.orig_theme)
         self.destroy()
 
@@ -822,7 +894,7 @@ class SettingsDialog(tk.Toplevel):
                 messagebox.showerror("오류", f"'{label}' 값이 올바르지 않습니다.\n#rrggbb 형식으로 입력하세요. 예: #1a2b3c",
                                      parent=self)
                 return
-        self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work)
+        self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work, self.work_font)
         self.destroy()
 
 
@@ -844,7 +916,7 @@ class HistoryDialog(tk.Toplevel):
         self.configure(bg=app.theme["win_bg"])
         self.runs = list(reversed(app.history["runs"]))
 
-        top = ttk.Frame(self, padding=10)
+        top = ttk.Frame(self, padding=12)
         top.pack(fill="x")
         ttk.Label(top, text="실행 기록").pack(side="left")
         self.sel = tk.StringVar()
@@ -854,12 +926,12 @@ class HistoryDialog(tk.Toplevel):
         self.cb.bind("<<ComboboxSelected>>", lambda e: self.show())
 
         self.info = tk.StringVar()
-        ttk.Label(self, textvariable=self.info, style="Sub.TLabel").pack(anchor="w", padx=10)
+        ttk.Label(self, textvariable=self.info, style="Sub.TLabel").pack(anchor="w", padx=12)
 
         frame, self.tree = make_tree(self, app.theme)
-        frame.pack(fill="both", expand=True, padx=10, pady=10)
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
 
-        center_on_parent(self, app, 980, 540)
+        center_on_parent(self, app, 1000, 560)
         self.deiconify()
         if self.runs:
             self.cb.current(0)
@@ -872,7 +944,7 @@ class HistoryDialog(tk.Toplevel):
         if i < 0:
             return
         run = self.runs[i]
-        self.tree.delete(*self.tree.get_children())
+        clear_tree(self.tree)
         for rec in run.get("files", []):
             insert_rec(self.tree, tuple(rec))
         c = run.get("counts", {})
@@ -881,10 +953,13 @@ class HistoryDialog(tk.Toplevel):
 
 
 # ---------------- 메인 창 ----------------
+APP_TITLE = "CCTV촬영 일괄처리 / SHP파일 생성"
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("CCTV촬영 일괄처리 / SHP파일 생성")
+        self.title(APP_TITLE)
         self.withdraw()
         self.q = queue.Queue()
         self.running = False
@@ -899,21 +974,33 @@ class App(tk.Tk):
         self.year = clamp_year(last.get("year", datetime.date.today().year))
         self.theme = sanitize_theme(self.cfg.get("theme"))
 
+        # 글꼴: 이름 있는 글꼴을 만들어 두고 크기/종류를 바꾸면 화면 전체가 따라오게 함
+        self.font_choices = installed_families(self)
+        self.font = sanitize_font(self.cfg.get("font"), self)
+        self.f_bold = tkfont.Font(root=self, name="UIBold", family=self.font["family"],
+                                  size=self.font["size"], weight="bold")
+        self.f_title = tkfont.Font(root=self, name="UITitle", family=self.font["family"],
+                                   size=self.font["size"] + 6, weight="bold")
+
         self.history = load_history()
         self.records = []
         self.counts = {"복사": 0, "생략": 0, "실패": 0}
         self.run = None
 
         self.style = ttk.Style(self)   # 기본 테마 유지 (버튼/진행 바 모양 변경 없음)
+        self.apply_font(self.font)
+
+        # --- 창 제목 (driving_log 스타일: 크고 굵은 파란 제목)
+        ttk.Label(self, text=APP_TITLE, style="Title.TLabel").pack(anchor="w", padx=16, pady=(14, 0))
 
         # --- 상단 바 (설정 버튼은 맨 오른쪽)
-        top = ttk.Frame(self, padding=10)
+        top = ttk.Frame(self, padding=(12, 10, 12, 10))
         top.pack(fill="x")
         top.columnconfigure(4, weight=1)
 
         self.year_label_var = tk.StringVar()
-        ttk.Label(top, textvariable=self.year_label_var, font=("", 10, "bold")).grid(
-            row=0, column=0, padx=(0, 12))
+        ttk.Label(top, textvariable=self.year_label_var, font="UIBold").grid(
+            row=0, column=0, padx=(0, 14))
         self.refresh_year_label()
 
         ttk.Label(top, text="작업").grid(row=0, column=1, sticky="w")
@@ -922,44 +1009,45 @@ class App(tk.Tk):
         ttk.Combobox(top, textvariable=self.task_var, width=38,
                      values=list(TASKS), state="readonly").grid(row=0, column=2, padx=6)
 
-        self.run_btn = ttk.Button(top, text="실행", width=8, command=self.on_run)
+        self.run_btn = ttk.Button(top, text="실행", width=9, command=self.on_run)
         self.run_btn.grid(row=0, column=3, padx=3)
-        ttk.Button(top, text="이전 내역", width=9, command=self.open_history).grid(
+        ttk.Button(top, text="이전 내역", width=10, command=self.open_history).grid(
             row=0, column=4, padx=3, sticky="w")
-        ttk.Button(top, text="설정", width=8, command=self.open_settings).grid(row=0, column=5, sticky="e")
+        ttk.Button(top, text="설정", width=9, command=self.open_settings).grid(row=0, column=5, sticky="e")
 
         # --- 진행 바
-        pf = ttk.Frame(self, padding=(10, 0))
+        pf = ttk.Frame(self, padding=(12, 0))
         pf.pack(fill="x")
         pf.columnconfigure(0, weight=1)
         self.pbar = ttk.Progressbar(pf, orient="horizontal", mode="determinate", maximum=100)
         self.pbar.grid(row=0, column=0, sticky="ew")
         self.pct_var = tk.StringVar(value="0.0%")
-        ttk.Label(pf, textvariable=self.pct_var, width=7, anchor="e").grid(row=0, column=1, padx=(8, 0))
+        ttk.Label(pf, textvariable=self.pct_var, width=7, anchor="e", font="UIBold").grid(
+            row=0, column=1, padx=(8, 0))
         self.status_var = tk.StringVar(value="대기 중")
         ttk.Label(pf, textvariable=self.status_var, style="Sub.TLabel").grid(
-            row=1, column=0, columnspan=2, sticky="w", pady=(2, 4))
+            row=1, column=0, columnspan=2, sticky="w", pady=(3, 6))
 
         # --- 요약 카운터
-        cf = ttk.Frame(self, padding=(10, 0))
+        cf = ttk.Frame(self, padding=(12, 0))
         cf.pack(fill="x")
         self.cnt_vars = {k: tk.StringVar() for k in self.counts}
         self.cnt_labels = {}
         for k in ("복사", "생략", "실패"):
-            lb = ttk.Label(cf, textvariable=self.cnt_vars[k], font=("", 10, "bold"))
-            lb.pack(side="left", padx=(0, 18))
+            lb = ttk.Label(cf, textvariable=self.cnt_vars[k], font="UIBold")
+            lb.pack(side="left", padx=(0, 20))
             self.cnt_labels[k] = lb
         self.banner_var = tk.StringVar()
         ttk.Label(cf, textvariable=self.banner_var, style="Sub.TLabel").pack(side="right")
 
         # --- 탭: 작업 현황 / 로그
         self.main_tabs = TabView(self, self.theme)
-        self.main_tabs.pack(fill="both", expand=True, padx=10, pady=(8, 4))
+        self.main_tabs.pack(fill="both", expand=True, padx=12, pady=(8, 4))
         self.tabviews.append(self.main_tabs)
 
-        tab1 = self.main_tabs.add("작업 현황", padding=6, style="Status.TFrame")
+        tab1 = self.main_tabs.add("작업 현황", padding=8, style="Status.TFrame")
         fbar = ttk.Frame(tab1, style="Status.TFrame")
-        fbar.pack(fill="x", pady=(0, 4))
+        fbar.pack(fill="x", pady=(0, 6))
         ttk.Label(fbar, text="보기", style="Status.TLabel").pack(side="left")
         self.filter_var = tk.StringVar(value="전체")
         fcb = ttk.Combobox(fbar, textvariable=self.filter_var, values=FILTERS, width=8, state="readonly")
@@ -971,13 +1059,14 @@ class App(tk.Tk):
         frame, self.tree = make_tree(tab1, self.theme)
         frame.pack(fill="both", expand=True)
 
-        tab2 = self.main_tabs.add("로그", padding=6)
-        self.log = tk.Text(tab2, wrap="word", state="disabled")
+        tab2 = self.main_tabs.add("로그", padding=8)
+        self.log = tk.Text(tab2, wrap="word", state="disabled", font="TkTextFont", padx=8, pady=6, bd=0)
+        self.log.tag_configure("hl", font="UIBold")
         self.log.pack(fill="both", expand=True)
 
         # --- 하단: 마지막 실행 일시
         self.last_run_var = tk.StringVar()
-        ttk.Label(self, textvariable=self.last_run_var, anchor="w", padding=(10, 0, 10, 8)).pack(fill="x")
+        ttk.Label(self, textvariable=self.last_run_var, anchor="w", padding=(12, 2, 12, 10)).pack(fill="x")
 
         self.apply_theme(self.theme)
         self.update_counters()
@@ -986,8 +1075,23 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(100, self.poll_queue)
 
-        center_on_screen(self, 1000, 720)
+        center_on_screen(self, 1040, 780)
         self.deiconify()
+
+    # ----- 글꼴 적용 (이름 있는 글꼴을 갱신하면 모든 위젯이 따라옴)
+    def apply_font(self, font):
+        global HEADER_H
+        fam, size = font["family"], int(font["size"])
+        self.font = {"family": fam, "size": size}
+        for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
+                     "TkCaptionFont", "TkIconFont", "TkTooltipFont"):
+            tkfont.nametofont(name).configure(family=fam, size=size)
+        self.f_bold.configure(family=fam, size=size, weight="bold")
+        self.f_title.configure(family=fam, size=size + 6, weight="bold")
+        HEADER_H = max(28, int(size * 2.8))
+        if hasattr(self, "tree"):
+            self.style.configure("Treeview", rowheight=max(22, int(size * 2.4)))
+            self.tree.header.sync()
 
     # ----- 테마 적용 (버튼, 콤보 박스, 진행 바는 건드리지 않음)
     def apply_theme(self, t):
@@ -997,24 +1101,25 @@ class App(tk.Tk):
         tbg, tfg = t["table_bg"], t["table_fg"]
         lbg, lfg = t["list_bg"], t["list_fg"]
         sub = mix(fg, bg, 0.35)
+        rowh = max(22, int(self.font["size"] * 2.4))
 
         self.configure(bg=bg)
         st.configure("TFrame", background=bg)
         st.configure("TLabel", background=bg, foreground=fg)
         st.configure("Sub.TLabel", background=bg, foreground=sub)
+        st.configure("Title.TLabel", background=bg, foreground=t["tab"], font="UITitle")
         st.configure("TLabelframe", background=bg)
-        st.configure("TLabelframe.Label", background=bg, foreground=fg)
+        st.configure("TLabelframe.Label", background=bg, foreground=fg, font="UIBold")
         st.configure("TCheckbutton", background=bg, foreground=fg)
 
-        # 작업 현황 바탕 (탭 안쪽, 보기/자동 스크롤 줄)
         st.configure("Status.TFrame", background=tbg)
         st.configure("Status.TLabel", background=tbg, foreground=tfg)
         st.configure("Status.TCheckbutton", background=tbg, foreground=tfg)
-        # 항목 영역 (파일 목록이 보이는 표)
-        st.configure("Treeview", background=lbg, fieldbackground=lbg, foreground=lfg, rowheight=22)
+        st.configure("Treeview", background=lbg, fieldbackground=lbg, foreground=lfg, rowheight=rowh)
         st.map("Treeview", background=[("selected", "#3875d7")], foreground=[("selected", "#ffffff")])
 
         self.log.configure(bg=t["log_bg"], fg=t["log_fg"], insertbackground=t["log_fg"])
+        self.log.tag_configure("hl", foreground=t["log_hl"])
         self.cnt_labels["복사"].configure(foreground=t["copy"])
         self.cnt_labels["생략"].configure(foreground=t["skip"])
         self.cnt_labels["실패"].configure(foreground=t["fail"])
@@ -1042,7 +1147,7 @@ class App(tk.Tk):
         self.cnt_vars["실패"].set(f"실패 {self.counts['실패']}")
 
     def rebuild_tree(self):
-        self.tree.delete(*self.tree.get_children())
+        clear_tree(self.tree)
         flt = self.filter_var.get()
         for rec in self.records:
             if match_filter(rec[2], flt):
@@ -1080,7 +1185,7 @@ class App(tk.Tk):
             self.status_var.set(text)
 
     # ----- 설정 적용
-    def apply_all(self, year, paths, buffer_mb, theme):
+    def apply_all(self, year, paths, buffer_mb, theme, font):
         global BUFFER_MB
         self.year = year
         self.settings = paths
@@ -1092,15 +1197,17 @@ class App(tk.Tk):
                 h.remove(val)
             h.insert(0, val)
             del h[MAX_HISTORY:]
+        self.apply_font(font)
         self.apply_theme(theme)
         self.refresh_year_label()
         self.persist()
-        self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / 경로·색상 적용\n")
+        self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / 경로·색상·글꼴 적용\n")
 
     def persist(self):
         self.cfg["last"] = {**self.settings, "task": self.task_var.get(),
                             "buffer": self.buffer_mb, "year": self.year}
         self.cfg["theme"] = dict(self.theme)
+        self.cfg["font"] = dict(self.font)
         try:
             save_config(self.cfg)
         except Exception as e:
@@ -1116,7 +1223,11 @@ class App(tk.Tk):
 
     def append(self, text):
         self.log.configure(state="normal")
-        self.log.insert("end", text)
+        for line in text.splitlines(True):
+            if LOG_HL_RE.match(line):
+                self.log.insert("end", line, ("hl",))
+            else:
+                self.log.insert("end", line)
         self.log.see("end")
         self.log.configure(state="disabled")
 
@@ -1193,7 +1304,7 @@ class App(tk.Tk):
 
         self.records = []
         self.counts = {"복사": 0, "생략": 0, "실패": 0}
-        self.tree.delete(*self.tree.get_children())
+        clear_tree(self.tree)
         self.update_counters()
         self.banner_var.set("현재 실행 중")
         self.run = {"start": now_str(), "year": self.year, "task": self.task_var.get(), "files": []}
