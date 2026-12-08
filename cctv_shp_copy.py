@@ -39,6 +39,36 @@ def clamp_year(y):
     return max(YEAR_MIN, min(YEAR_MAX, int(y)))
 
 
+# ---------------- 창 크기 설정 ----------------
+WIN_KEYS = [("main", "메인 창"), ("settings", "설정 창"), ("history", "이전 내역 창")]
+WIN_DEFAULTS = {"main": (1040, 780), "settings": (1020, 740), "history": (1000, 560)}
+WIN_MIN = {"main": (900, 600), "settings": (860, 560), "history": (700, 400)}
+WIDTH_CHOICES = ["800", "900", "1000", "1100", "1200", "1280", "1400", "1600", "1800", "1920"]
+HEIGHT_CHOICES = ["500", "600", "700", "780", "800", "900", "1000", "1080"]
+
+
+def clamp_size(key, w, h, root):
+    """창 종류별 최소 크기 ~ 화면 크기 사이로 맞춘다."""
+    mw, mh = WIN_MIN[key]
+    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    return max(mw, min(int(w), sw)), max(mh, min(int(h), sh))
+
+
+def sanitize_win(raw, root):
+    out = {}
+    for key, _ in WIN_KEYS:
+        w, h = WIN_DEFAULTS[key]
+        if isinstance(raw, dict):
+            v = raw.get(key)
+            if isinstance(v, (list, tuple)) and len(v) == 2:
+                try:
+                    w, h = int(v[0]), int(v[1])
+                except (TypeError, ValueError):
+                    pass
+        out[key] = clamp_size(key, w, h, root)
+    return out
+
+
 # ---------------- 글꼴 (driving_log 스타일: 맑은 고딕 10pt 기준) ----------------
 FONT_CANDIDATES = ["맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic",
                    "Noto Sans CJK KR", "Noto Sans KR", "Segoe UI", "Arial"]
@@ -237,8 +267,8 @@ class TabView(tk.Frame):
 # ---------------- 공통 헬퍼 ----------------
 def center_on_screen(win, w, h):
     win.update_idletasks()
-    x = (win.winfo_screenwidth() - w) // 2
-    y = (win.winfo_screenheight() - h) // 2
+    x = max((win.winfo_screenwidth() - w) // 2, 0)
+    y = max((win.winfo_screenheight() - h) // 2, 0)
     win.geometry(f"{w}x{h}+{x}+{y}")
 
 
@@ -663,7 +693,7 @@ def insert_rec(tree, rec, see=False):
         tree.see(iid)
 
 
-# ---------------- 설정 창 (기본 설정 / 화면 색상 탭) ----------------
+# ---------------- 설정 창 (기본 설정 / 화면 색상 / 창 크기 탭) ----------------
 class SettingsDialog(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app)
@@ -683,9 +713,11 @@ class SettingsDialog(tk.Toplevel):
         app.tabviews.append(self.tv)
         self.tab_basic = self.tv.add("기본 설정", padding=14)
         self.tab_color = self.tv.add("화면 색상", padding=14)
+        self.tab_size = self.tv.add("창 크기", padding=14)
 
         self.build_basic()
         self.build_color()
+        self.build_size()
 
         btns = ttk.Frame(self, padding=(12, 4, 12, 12))
         btns.pack(fill="x")
@@ -697,7 +729,9 @@ class SettingsDialog(tk.Toplevel):
 
         self.tv.select(self.tab_basic)
         self.update_idletasks()
-        center_on_parent(self, app, 1020, 740)
+        w, h = app.win_size["settings"]
+        self.minsize(*WIN_MIN["settings"])
+        center_on_parent(self, app, w, h)
         self.deiconify()
         self.grab_set()
 
@@ -817,6 +851,65 @@ class SettingsDialog(tk.Toplevel):
                        "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
 
+    # ----- 창 크기 탭
+    def build_size(self):
+        box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=14)
+        box.pack(fill="x")
+        self.wvars, self.hvars = {}, {}
+        for r, (key, label) in enumerate(WIN_KEYS):
+            w, h = self.app.win_size[key]
+            ttk.Label(box, text=label, font="UIBold").grid(row=r, column=0, sticky="w", pady=8, padx=(0, 16))
+            wv, hv = tk.StringVar(value=str(w)), tk.StringVar(value=str(h))
+            ttk.Combobox(box, textvariable=wv, values=WIDTH_CHOICES, width=7).grid(row=r, column=1)
+            ttk.Label(box, text="×").grid(row=r, column=2, padx=8)
+            ttk.Combobox(box, textvariable=hv, values=HEIGHT_CHOICES, width=7).grid(row=r, column=3)
+            mw, mh = WIN_MIN[key]
+            ttk.Label(box, text=f"최소 {mw}×{mh}", style="Sub.TLabel").grid(row=r, column=4, padx=14, sticky="w")
+            if key in ("main", "settings"):
+                ttk.Button(box, text="현재 크기", width=10,
+                           command=lambda k=key: self.use_current(k)).grid(row=r, column=5)
+            self.wvars[key], self.hvars[key] = wv, hv
+
+        opt = ttk.LabelFrame(self.tab_size, text="옵션", padding=12)
+        opt.pack(fill="x", pady=(12, 0))
+        self.auto_var = tk.BooleanVar(value=self.app.win_auto)
+        ttk.Checkbutton(opt, text="창을 닫을 때 현재 크기를 자동으로 기억 (마우스로 늘리거나 줄인 크기 유지)",
+                        variable=self.auto_var).pack(anchor="w")
+        ttk.Button(opt, text="모든 창 기본 크기로", command=self.reset_sizes).pack(anchor="w", pady=(10, 0))
+
+        ttk.Label(self.tab_size,
+                  text="※ 메인 창은 저장하면 바로 바뀌고, 설정 창·이전 내역 창은 다음에 열 때 적용됩니다.\n"
+                       "※ 입력한 크기는 최소 크기와 모니터 해상도 범위를 벗어날 수 없습니다.",
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(12, 0))
+
+    def use_current(self, key):
+        win = self.app if key == "main" else self
+        w, h = clamp_size(key, win.winfo_width(), win.winfo_height(), self)
+        self.wvars[key].set(str(w))
+        self.hvars[key].set(str(h))
+
+    def reset_sizes(self):
+        for key, _ in WIN_KEYS:
+            w, h = WIN_DEFAULTS[key]
+            self.wvars[key].set(str(w))
+            self.hvars[key].set(str(h))
+
+    def read_sizes(self):
+        """입력값을 검사해 {key: (w, h)} 반환. 문제가 있으면 ValueError(메시지)."""
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        out = {}
+        for key, label in WIN_KEYS:
+            ws, hs = self.wvars[key].get().strip(), self.hvars[key].get().strip()
+            if not (ws.isdigit() and hs.isdigit()):
+                raise ValueError(f"'{label}' 크기는 숫자(px)로 입력하세요.")
+            w, h = int(ws), int(hs)
+            mw, mh = WIN_MIN[key]
+            if not (mw <= w <= sw and mh <= h <= sh):
+                raise ValueError(f"'{label}' 크기는 {mw}×{mh} 이상, 화면({sw}×{sh}) 이하여야 합니다.")
+            out[key] = (w, h)
+        return out
+
+    # ----- 색상/글꼴 동작
     def choose(self, key):
         res = colorchooser.askcolor(color=self.work[key], parent=self, title="색상 선택")
         if res and res[1]:
@@ -866,6 +959,8 @@ class SettingsDialog(tk.Toplevel):
     def on_cancel(self):
         self.app.apply_font(self.orig_font)
         self.app.apply_theme(self.orig_theme)
+        if self.app.win_auto:
+            self.app.remember_size("settings", self)
         self.destroy()
 
     def on_save(self):
@@ -894,7 +989,14 @@ class SettingsDialog(tk.Toplevel):
                 messagebox.showerror("오류", f"'{label}' 값이 올바르지 않습니다.\n#rrggbb 형식으로 입력하세요. 예: #1a2b3c",
                                      parent=self)
                 return
-        self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work, self.work_font)
+        try:
+            sizes = self.read_sizes()
+        except ValueError as e:
+            self.tv.select(self.tab_size)
+            messagebox.showerror("오류", str(e), parent=self)
+            return
+        self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work, self.work_font,
+                           sizes, self.auto_var.get())
         self.destroy()
 
 
@@ -915,6 +1017,7 @@ class HistoryDialog(tk.Toplevel):
         self.transient(app)
         self.configure(bg=app.theme["win_bg"])
         self.runs = list(reversed(app.history["runs"]))
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
 
         top = ttk.Frame(self, padding=12)
         top.pack(fill="x")
@@ -931,13 +1034,20 @@ class HistoryDialog(tk.Toplevel):
         frame, self.tree = make_tree(self, app.theme)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
 
-        center_on_parent(self, app, 1000, 560)
+        w, h = app.win_size["history"]
+        self.minsize(*WIN_MIN["history"])
+        center_on_parent(self, app, w, h)
         self.deiconify()
         if self.runs:
             self.cb.current(0)
             self.show()
         else:
             self.info.set("저장된 작업 내역이 없습니다.")
+
+    def on_close(self):
+        if self.app.win_auto:
+            self.app.remember_size("history", self)
+        self.destroy()
 
     def show(self):
         i = self.cb.current()
@@ -973,6 +1083,8 @@ class App(tk.Tk):
         self.buffer_mb = int(last.get("buffer", 16))
         self.year = clamp_year(last.get("year", datetime.date.today().year))
         self.theme = sanitize_theme(self.cfg.get("theme"))
+        self.win_size = sanitize_win(self.cfg.get("win_size"), self)
+        self.win_auto = bool(self.cfg.get("win_auto", False))
 
         # 글꼴: 이름 있는 글꼴을 만들어 두고 크기/종류를 바꾸면 화면 전체가 따라오게 함
         self.font_choices = installed_families(self)
@@ -1075,8 +1187,21 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(100, self.poll_queue)
 
-        center_on_screen(self, 1040, 780)
+        self.minsize(*WIN_MIN["main"])
+        w, h = self.win_size["main"]
+        center_on_screen(self, w, h)
         self.deiconify()
+
+    # ----- 창 크기 기억 / 적용
+    def remember_size(self, key, win):
+        """창을 닫을 때 현재 크기를 저장 (자동 기억 옵션이 켜져 있을 때)."""
+        win.update_idletasks()
+        self.win_size[key] = clamp_size(key, win.winfo_width(), win.winfo_height(), self)
+        self.persist()
+
+    def apply_main_size(self):
+        w, h = self.win_size["main"]
+        self.geometry(f"{w}x{h}")
 
     # ----- 글꼴 적용 (이름 있는 글꼴을 갱신하면 모든 위젯이 따라옴)
     def apply_font(self, font):
@@ -1185,7 +1310,7 @@ class App(tk.Tk):
             self.status_var.set(text)
 
     # ----- 설정 적용
-    def apply_all(self, year, paths, buffer_mb, theme, font):
+    def apply_all(self, year, paths, buffer_mb, theme, font, sizes, auto):
         global BUFFER_MB
         self.year = year
         self.settings = paths
@@ -1197,17 +1322,25 @@ class App(tk.Tk):
                 h.remove(val)
             h.insert(0, val)
             del h[MAX_HISTORY:]
+        self.win_auto = bool(auto)
+        main_changed = tuple(sizes["main"]) != tuple(self.win_size["main"])
+        self.win_size = {k: tuple(v) for k, v in sizes.items()}
         self.apply_font(font)
         self.apply_theme(theme)
         self.refresh_year_label()
+        if main_changed:
+            self.apply_main_size()
         self.persist()
-        self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / 경로·색상·글꼴 적용\n")
+        self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / "
+                    f"경로·색상·글꼴·창 크기 적용\n")
 
     def persist(self):
         self.cfg["last"] = {**self.settings, "task": self.task_var.get(),
                             "buffer": self.buffer_mb, "year": self.year}
         self.cfg["theme"] = dict(self.theme)
         self.cfg["font"] = dict(self.font)
+        self.cfg["win_size"] = {k: list(v) for k, v in self.win_size.items()}
+        self.cfg["win_auto"] = self.win_auto
         try:
             save_config(self.cfg)
         except Exception as e:
@@ -1218,6 +1351,9 @@ class App(tk.Tk):
             if not messagebox.askyesno("확인", "작업이 진행 중입니다. 종료하면 중단됩니다.\n종료할까요?"):
                 return
             self.finalize_run(ok=False)
+        if self.win_auto:
+            self.update_idletasks()
+            self.win_size["main"] = clamp_size("main", self.winfo_width(), self.winfo_height(), self)
         self.persist()
         self.destroy()
 
