@@ -735,7 +735,7 @@ class SettingsDialog(tk.Toplevel):
         self.deiconify()
         self.grab_set()
 
-    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정
+    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정 (창 크기에 맞춰 함께 늘어남)
     def build_basic(self):
         ybox = ttk.LabelFrame(self.tab_basic, text="작업 연도", padding=10)
         ybox.pack(fill="x")
@@ -748,11 +748,12 @@ class SettingsDialog(tk.Toplevel):
                   style="Sub.TLabel").grid(row=0, column=3, sticky="w", padx=(14, 0))
 
         box = ttk.LabelFrame(self.tab_basic, text="경로 설정  ( {year}=선택 연도, {prev_year}=전년도 )", padding=8)
-        box.pack(fill="x", pady=(10, 0))
+        box.pack(fill="both", expand=True, pady=(10, 0))
         box.columnconfigure(1, weight=1)
         self.pvars = {}
         self.pcombos = {}
         for r, (key, (label, default, kind)) in enumerate(SETTINGS.items()):
+            box.rowconfigure(r, weight=1)
             ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=3)
             var = tk.StringVar(value=self.app.settings[key])
             hist = self.app.cfg["history"].get(key, [])
@@ -788,10 +789,10 @@ class SettingsDialog(tk.Toplevel):
         if path:
             self.pvars[key].set(os.path.normpath(path))
 
-    # ----- 화면 색상 탭 (항상 글자색 -> 배경색 순서)
+    # ----- 화면 색상 탭 (항상 글자색 -> 배경색 순서, 창 크기에 맞춰 함께 늘어남)
     def build_color(self):
         cbox = ttk.LabelFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)", padding=12)
-        cbox.pack(fill="x")
+        cbox.pack(fill="both", expand=True)
 
         ttk.Label(cbox, text="프리셋").grid(row=0, column=0, sticky="w")
         self.preset_var = tk.StringVar(value=guess_preset(self.work))
@@ -805,6 +806,11 @@ class SettingsDialog(tk.Toplevel):
         self.cvars = {}
         self.swatches = {}
         half = (len(THEME_KEYS) + 1) // 2
+        for r in range(1, half + 1):
+            cbox.rowconfigure(r, weight=1)
+        for c in (0, 5):                       # 두 블록의 이름 칸 / 입력 칸이 가로로 함께 늘어남
+            cbox.columnconfigure(c, weight=1)
+            cbox.columnconfigure(c + 2, weight=1)
         for idx, (key, label) in enumerate(THEME_KEYS):
             r = idx % half + 1
             c = (idx // half) * 5
@@ -812,7 +818,7 @@ class SettingsDialog(tk.Toplevel):
             sw = tk.Label(cbox, width=3, bg=self.work[key], relief="solid", bd=1)
             sw.grid(row=r, column=c + 1, padx=4)
             var = tk.StringVar(value=self.work[key])
-            ttk.Entry(cbox, textvariable=var, width=9).grid(row=r, column=c + 2, padx=4)
+            ttk.Entry(cbox, textvariable=var, width=9).grid(row=r, column=c + 2, padx=4, sticky="ew")
             ttk.Button(cbox, text="선택", width=5,
                        command=lambda k=key: self.choose(k)).grid(row=r, column=c + 3, padx=(0, 28))
             var.trace_add("write", lambda *a, k=key: self.on_color_change(k))
@@ -851,12 +857,14 @@ class SettingsDialog(tk.Toplevel):
                        "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
 
-    # ----- 창 크기 탭
+    # ----- 창 크기 탭 (창 크기에 맞춰 함께 늘어남)
     def build_size(self):
         box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=14)
-        box.pack(fill="x")
+        box.pack(fill="both", expand=True)
+        box.columnconfigure(4, weight=1)
         self.wvars, self.hvars = {}, {}
         for r, (key, label) in enumerate(WIN_KEYS):
+            box.rowconfigure(r, weight=1)
             w, h = self.app.win_size[key]
             ttk.Label(box, text=label, font="UIBold").grid(row=r, column=0, sticky="w", pady=8, padx=(0, 16))
             wv, hv = tk.StringVar(value=str(w)), tk.StringVar(value=str(h))
