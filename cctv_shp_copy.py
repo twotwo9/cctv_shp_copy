@@ -711,8 +711,8 @@ class SettingsDialog(tk.Toplevel):
         self.tv = TabView(self, self.work)
         self.tv.pack(fill="both", expand=True, padx=12, pady=(12, 4))
         app.tabviews.append(self.tv)
-        self.tab_basic = self.tv.add("기본 설정", padding=14)
-        self.tab_color = self.tv.add("화면 색상", padding=14)
+        self.tab_basic = self.tv.add("기본 설정", padding=12)
+        self.tab_color = self.tv.add("화면 색상", padding=12)
         self.tab_size = self.tv.add("창 크기", padding=14)
 
         self.build_basic()
@@ -735,9 +735,9 @@ class SettingsDialog(tk.Toplevel):
         self.deiconify()
         self.grab_set()
 
-    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정 (창 크기에 맞춰 함께 늘어남)
+    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정 (가로로만 늘어나고 줄 간격은 촘촘하게)
     def build_basic(self):
-        ybox = ttk.LabelFrame(self.tab_basic, text="작업 연도", padding=10)
+        ybox = ttk.LabelFrame(self.tab_basic, text="작업 연도", padding=(10, 6))
         ybox.pack(fill="x")
         ttk.Label(ybox, text="연도").grid(row=0, column=0, sticky="w")
         self.year_var = tk.StringVar(value=str(self.app.year))
@@ -747,28 +747,29 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(ybox, text=f"{YEAR_MIN}~{YEAR_MAX} 사이 선택 또는 직접 입력",
                   style="Sub.TLabel").grid(row=0, column=3, sticky="w", padx=(14, 0))
 
-        box = ttk.LabelFrame(self.tab_basic, text="경로 설정  ( {year}=선택 연도, {prev_year}=전년도 )", padding=8)
-        box.pack(fill="both", expand=True, pady=(10, 0))
+        box = ttk.LabelFrame(self.tab_basic, text="경로 설정  ( {year}=선택 연도, {prev_year}=전년도 )",
+                             padding=(8, 4))
+        box.pack(fill="x", pady=(6, 0))
         box.columnconfigure(1, weight=1)
         self.pvars = {}
         self.pcombos = {}
         for r, (key, (label, default, kind)) in enumerate(SETTINGS.items()):
-            box.rowconfigure(r, weight=1)
-            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=3)
+            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=1)
             var = tk.StringVar(value=self.app.settings[key])
             hist = self.app.cfg["history"].get(key, [])
             cb = ttk.Combobox(box, textvariable=var,
                               values=list(dict.fromkeys([var.get(), default] + hist)))
-            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=3)
+            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=1)
             ttk.Button(box, text="찾아보기", width=9,
-                       command=lambda k=key, kd=kind: self.browse(k, kd)).grid(row=r, column=2)
+                       command=lambda k=key, kd=kind: self.browse(k, kd)).grid(row=r, column=2, pady=1)
             ttk.Button(box, text="기본값", width=7,
-                       command=lambda k=key, d=default: self.pvars[k].set(d)).grid(row=r, column=3, padx=(4, 0))
+                       command=lambda k=key, d=default: self.pvars[k].set(d)).grid(
+                row=r, column=3, padx=(4, 0), pady=1)
             self.pvars[key] = var
             self.pcombos[key] = cb
 
-        buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=8)
-        buf.pack(fill="x", pady=(10, 0))
+        buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=(8, 4))
+        buf.pack(fill="x", pady=(6, 0))
         ttk.Label(buf, text="복사 버퍼(MB)").grid(row=0, column=0, sticky="w")
         self.buf_var = tk.StringVar(value=str(self.app.buffer_mb))
         ttk.Combobox(buf, textvariable=self.buf_var, values=BUFFER_CHOICES,
@@ -789,73 +790,86 @@ class SettingsDialog(tk.Toplevel):
         if path:
             self.pvars[key].set(os.path.normpath(path))
 
-    # ----- 화면 색상 탭 (항상 글자색 -> 배경색 순서, 창 크기에 맞춰 함께 늘어남)
+    # ----- 화면 색상 탭: 항상 글자색 -> 배경색 순서.
+    # 왼쪽(창·표·제목줄) / 오른쪽(로그·상태) 두 묶음을 넓은 간격 + 세로 구분선으로 나누고,
+    # 글자색/배경색 한 쌍마다 위쪽 여백을 줘서 쌍 단위로 구분되게 한다. 줄 간격은 촘촘하게.
     def build_color(self):
-        cbox = ttk.LabelFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)", padding=12)
-        cbox.pack(fill="both", expand=True)
+        cbox = ttk.LabelFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)",
+                              padding=(12, 6))
+        cbox.pack(fill="x")
 
         ttk.Label(cbox, text="프리셋").grid(row=0, column=0, sticky="w")
         self.preset_var = tk.StringVar(value=guess_preset(self.work))
         pcb = ttk.Combobox(cbox, textvariable=self.preset_var, state="readonly", width=18,
                            values=list(PRESETS) + [CUSTOM_PRESET])
-        pcb.grid(row=0, column=1, columnspan=2, sticky="w", padx=8, pady=(0, 8))
+        pcb.grid(row=0, column=1, columnspan=2, sticky="w", padx=8, pady=(0, 4))
         pcb.bind("<<ComboboxSelected>>", lambda e: self.on_preset())
         ttk.Button(cbox, text="색상 기본값", command=lambda: self.set_preset("기본(밝게)")).grid(
-            row=0, column=3, sticky="w", pady=(0, 8))
+            row=0, column=3, sticky="w", pady=(0, 4))
+
+        ttk.Label(cbox, text="창 · 표 · 제목줄", font="UIBold").grid(
+            row=1, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        ttk.Label(cbox, text="로그 · 작업 상태", font="UIBold").grid(
+            row=1, column=5, columnspan=4, sticky="w", pady=(2, 0))
 
         self.cvars = {}
         self.swatches = {}
         half = (len(THEME_KEYS) + 1) // 2
-        for r in range(1, half + 1):
-            cbox.rowconfigure(r, weight=1)
-        for c in (0, 5):                       # 두 블록의 이름 칸 / 입력 칸이 가로로 함께 늘어남
-            cbox.columnconfigure(c, weight=1)
-            cbox.columnconfigure(c + 2, weight=1)
+        for c in (0, 5):
+            cbox.columnconfigure(c, minsize=150)       # 항목 이름 칸 폭 고정
+            cbox.columnconfigure(c + 2, weight=1)      # 입력 칸이 남는 가로 공간을 흡수
+        cbox.columnconfigure(4, minsize=70)            # 두 묶음 사이 넓은 간격
+        ttk.Separator(cbox, orient="vertical").grid(
+            row=1, column=4, rowspan=half + 1, sticky="ns", padx=30)
+
         for idx, (key, label) in enumerate(THEME_KEYS):
-            r = idx % half + 1
-            c = (idx // half) * 5
-            ttk.Label(cbox, text=label).grid(row=r, column=c, sticky="w", pady=2, padx=(0, 6))
+            block, pos = divmod(idx, half)
+            r = pos + 2
+            c = block * 5
+            top_gap = 7 if (pos % 2 == 0 and pos > 0) else 1     # 글자색/배경색 쌍 사이만 살짝 띄움
+            ttk.Label(cbox, text=label).grid(row=r, column=c, sticky="w", pady=(top_gap, 1))
             sw = tk.Label(cbox, width=3, bg=self.work[key], relief="solid", bd=1)
-            sw.grid(row=r, column=c + 1, padx=4)
+            sw.grid(row=r, column=c + 1, padx=6, pady=(top_gap, 1))
             var = tk.StringVar(value=self.work[key])
-            ttk.Entry(cbox, textvariable=var, width=9).grid(row=r, column=c + 2, padx=4, sticky="ew")
+            ttk.Entry(cbox, textvariable=var, width=9).grid(
+                row=r, column=c + 2, padx=6, pady=(top_gap, 1), sticky="ew")
             ttk.Button(cbox, text="선택", width=5,
-                       command=lambda k=key: self.choose(k)).grid(row=r, column=c + 3, padx=(0, 28))
+                       command=lambda k=key: self.choose(k)).grid(row=r, column=c + 3, pady=(top_gap, 1))
             var.trace_add("write", lambda *a, k=key: self.on_color_change(k))
             self.cvars[key] = var
             self.swatches[key] = sw
 
         bottom = ttk.Frame(self.tab_color)
-        bottom.pack(fill="x", pady=(10, 0))
+        bottom.pack(fill="x", pady=(8, 0))
 
-        fbox = ttk.LabelFrame(bottom, text="글꼴", padding=10)
+        fbox = ttk.LabelFrame(bottom, text="글꼴", padding=(10, 6))
         fbox.pack(side="left", fill="both", expand=True, padx=(0, 6))
         ttk.Label(fbox, text="글꼴").grid(row=0, column=0, sticky="w")
         self.font_var = tk.StringVar(value=self.work_font["family"])
         fam_values = list(dict.fromkeys(self.app.font_choices + [self.work_font["family"]]))
         fcb = ttk.Combobox(fbox, textvariable=self.font_var, values=fam_values, state="readonly", width=20)
-        fcb.grid(row=0, column=1, padx=8, pady=2, sticky="w")
+        fcb.grid(row=0, column=1, padx=8, pady=1, sticky="w")
         fcb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
         ttk.Label(fbox, text="크기").grid(row=1, column=0, sticky="w")
         self.size_var = tk.StringVar(value=str(self.work_font["size"]))
         scb = ttk.Combobox(fbox, textvariable=self.size_var, values=[str(s) for s in FONT_SIZES],
                            state="readonly", width=6)
-        scb.grid(row=1, column=1, padx=8, pady=2, sticky="w")
+        scb.grid(row=1, column=1, padx=8, pady=1, sticky="w")
         scb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
 
-        obox = ttk.LabelFrame(bottom, text="작업 현황 항목 옵션", padding=10)
+        obox = ttk.LabelFrame(bottom, text="작업 현황 항목 옵션", padding=(10, 6))
         obox.pack(side="left", fill="both", expand=True, padx=(6, 0))
         self.sc_var = tk.BooleanVar(value=(self.work.get("status_color", "on") == "on"))
         ttk.Checkbutton(obox, text="상태별 글자색 사용 (복사·생성·생략·실패)",
                         variable=self.sc_var, command=self.on_status_color).pack(anchor="w")
         ttk.Label(obox, text="끄면 '항목 영역 글자색' 하나로 표시되고,\n실패 항목은 배경색으로만 구분됩니다.",
-                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(4, 0))
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
         ttk.Label(self.tab_color,
                   text="※ 제목줄 = 표 맨 위 줄 / 항목 영역 = 파일 목록 / 작업 현황 = 표 바깥 바탕·보기 줄 / "
                        "선택 탭·제목 색 = 선택된 탭과 창 제목\n"
                        "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
-                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(8, 0))
 
     # ----- 창 크기 탭 (가로로만 늘어나고, 줄 사이 세로 간격은 촘촘하게 유지)
     def build_size(self):
@@ -1243,6 +1257,7 @@ class App(tk.Tk):
         st.configure("TLabelframe", background=bg)
         st.configure("TLabelframe.Label", background=bg, foreground=fg, font="UIBold")
         st.configure("TCheckbutton", background=bg, foreground=fg)
+        st.configure("TSeparator", background=mix(fg, bg, 0.6))
 
         st.configure("Status.TFrame", background=tbg)
         st.configure("Status.TLabel", background=tbg, foreground=tfg)
