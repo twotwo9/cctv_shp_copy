@@ -857,38 +857,37 @@ class SettingsDialog(tk.Toplevel):
                        "※ 버튼과 진행 바는 기본 모양을 유지하므로 색상 설정 대상이 아닙니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
 
-    # ----- 창 크기 탭 (창 크기에 맞춰 함께 늘어남)
+    # ----- 창 크기 탭 (가로로만 늘어나고, 줄 사이 세로 간격은 촘촘하게 유지)
     def build_size(self):
-        box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=14)
-        box.pack(fill="both", expand=True)
+        box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=(14, 8))
+        box.pack(fill="x")
         box.columnconfigure(4, weight=1)
         self.wvars, self.hvars = {}, {}
         for r, (key, label) in enumerate(WIN_KEYS):
-            box.rowconfigure(r, weight=1)
             w, h = self.app.win_size[key]
-            ttk.Label(box, text=label, font="UIBold").grid(row=r, column=0, sticky="w", pady=8, padx=(0, 16))
+            ttk.Label(box, text=label, font="UIBold").grid(row=r, column=0, sticky="w", pady=3, padx=(0, 16))
             wv, hv = tk.StringVar(value=str(w)), tk.StringVar(value=str(h))
-            ttk.Combobox(box, textvariable=wv, values=WIDTH_CHOICES, width=7).grid(row=r, column=1)
+            ttk.Combobox(box, textvariable=wv, values=WIDTH_CHOICES, width=7).grid(row=r, column=1, pady=3)
             ttk.Label(box, text="×").grid(row=r, column=2, padx=8)
-            ttk.Combobox(box, textvariable=hv, values=HEIGHT_CHOICES, width=7).grid(row=r, column=3)
+            ttk.Combobox(box, textvariable=hv, values=HEIGHT_CHOICES, width=7).grid(row=r, column=3, pady=3)
             mw, mh = WIN_MIN[key]
             ttk.Label(box, text=f"최소 {mw}×{mh}", style="Sub.TLabel").grid(row=r, column=4, padx=14, sticky="w")
             if key in ("main", "settings"):
                 ttk.Button(box, text="현재 크기", width=10,
-                           command=lambda k=key: self.use_current(k)).grid(row=r, column=5)
+                           command=lambda k=key: self.use_current(k)).grid(row=r, column=5, pady=3)
             self.wvars[key], self.hvars[key] = wv, hv
 
         opt = ttk.LabelFrame(self.tab_size, text="옵션", padding=12)
-        opt.pack(fill="x", pady=(12, 0))
+        opt.pack(fill="x", pady=(10, 0))
         self.auto_var = tk.BooleanVar(value=self.app.win_auto)
         ttk.Checkbutton(opt, text="창을 닫을 때 현재 크기를 자동으로 기억 (마우스로 늘리거나 줄인 크기 유지)",
                         variable=self.auto_var).pack(anchor="w")
-        ttk.Button(opt, text="모든 창 기본 크기로", command=self.reset_sizes).pack(anchor="w", pady=(10, 0))
+        ttk.Button(opt, text="모든 창 기본 크기로", command=self.reset_sizes).pack(anchor="w", pady=(8, 0))
 
         ttk.Label(self.tab_size,
                   text="※ 메인 창은 저장하면 바로 바뀌고, 설정 창·이전 내역 창은 다음에 열 때 적용됩니다.\n"
                        "※ 입력한 크기는 최소 크기와 모니터 해상도 범위를 벗어날 수 없습니다.",
-                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(12, 0))
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
 
     def use_current(self, key):
         win = self.app if key == "main" else self

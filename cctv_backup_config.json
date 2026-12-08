@@ -1,0 +1,55 @@
+{
+ "history": {},
+ "last": {
+  "cur_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\00-기동반 촬영\\CCTV촬영구간 {year}년.gpkg",
+  "prev_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg",
+  "out_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg",
+  "video_src": "Z:\\01-CCTV촬영\\01-기동반\\{year}년",
+  "video_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\03-CCTV영상\\{year}년",
+  "log_dir": "Z:\\01-CCTV촬영\\01-기동반\\00-복사이력_log파일",
+  "gis_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\06-GIS자료",
+  "shp_src": "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년",
+  "task": "전체 실행 (병합 → 영상 복사 → SHP 복사)",
+  "buffer": 16,
+  "year": 2026
+ },
+ "theme": {
+  "win_fg": "#1f2f5c",
+  "win_bg": "#f4f6fa",
+  "table_fg": "#1f2f5c",
+  "table_bg": "#ffffff",
+  "list_fg": "#222222",
+  "list_bg": "#ffffff",
+  "head_fg": "#1f2f5c",
+  "head_bg": "#dce6f5",
+  "tab": "#2b5fb8",
+  "log_fg": "#ffffff",
+  "log_bg": "#000000",
+  "log_hl": "#ffd93b",
+  "copy": "#0a7a2f",
+  "create": "#0b5ed7",
+  "skip": "#8a8a8a",
+  "fail": "#c62828",
+  "fail_bg": "#fdecea",
+  "status_color": "on"
+ },
+ "font": {
+  "family": "맑은 고딕",
+  "size": 10
+ },
+ "win_size": {
+  "main": [
+   1040,
+   780
+  ],
+  "settings": [
+   1020,
+   740
+  ],
+  "history": [
+   1000,
+   560
+  ]
+ },
+ "win_auto": false
+}
