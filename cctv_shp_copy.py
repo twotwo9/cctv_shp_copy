@@ -42,10 +42,10 @@ def clamp_year(y):
 
 # ---------------- 창 크기 설정 ----------------
 WIN_KEYS = [("main", "메인 창"), ("settings", "설정 창"), ("history", "이전 내역 창")]
-WIN_DEFAULTS = {"main": (1040, 780), "settings": (1020, 740), "history": (1000, 560)}
+WIN_DEFAULTS = {"main": (1040, 780), "settings": (1020, 860), "history": (1000, 560)}
 WIN_MIN = {"main": (900, 600), "settings": (860, 560), "history": (700, 400)}
 WIDTH_CHOICES = ["800", "900", "1000", "1100", "1200", "1280", "1400", "1600", "1800", "1920"]
-HEIGHT_CHOICES = ["500", "600", "700", "780", "800", "900", "1000", "1080"]
+HEIGHT_CHOICES = ["500", "600", "700", "780", "800", "860", "900", "1000", "1080"]
 
 
 def clamp_size(key, w, h, root):
@@ -428,11 +428,18 @@ SETTINGS = {
     "out_gpkg": ("병합 결과 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
     "video_src": ("CCTV 영상 원본 폴더", r"Z:\01-CCTV촬영\01-기동반\{year}년", "dir"),
     "video_dst": ("CCTV 영상 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\03-CCTV영상\{year}년", "dir"),
-    "log_dir": ("복사이력 로그 폴더", r"Z:\01-CCTV촬영\01-기동반\00-복사이력_log파일", "dir"),
+    "log_dir": ("복사이력 로그 폴더 (없으면 자동 생성)", r"Z:\01-CCTV촬영\01-기동반\복사이력_log파일({year}년)", "dir"),
     "gis_dst": ("GIS자료 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\06-GIS자료", "dir"),
     "shp_src": ("빗물받이 준설 SHP 원본 폴더", r"\\출장소3\d\02-GIS 관련 자료(2024-09-23)\SHP 구글 업로드 파일\{year}년", "dir"),
 }
 BUFFER_CHOICES = ["1", "4", "8", "16", "32"]
+
+# 설정 창 '경로 설정'의 묶음 (제목, [SETTINGS 키])
+PATH_GROUPS = [
+    ("소스 파일", ["video_src", "log_dir", "shp_src"]),
+    ("타겟 파일", ["video_dst"]),
+    ("GPKG 파일", ["gis_dst", "cur_gpkg", "prev_gpkg", "out_gpkg"]),
+]
 
 # gpkg 3종을 GIS자료 대상 폴더(또는 지정 폴더)로 복사할지 여부와 대상 폴더
 #   (복사 여부 키, 대상 폴더 키, 이름)
@@ -911,8 +918,10 @@ class SettingsDialog(tk.Toplevel):
 
     # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정
     def build_basic(self):
-        ybox = ttk.LabelFrame(self.tab_basic, text="작업 연도", padding=(10, 6))
-        ybox.pack(fill="x")
+        top_row = ttk.Frame(self.tab_basic)
+        top_row.pack(fill="x")
+        ybox = ttk.LabelFrame(top_row, text="작업 연도", padding=(10, 6))
+        ybox.pack(side="left", fill="both", expand=True, padx=(0, 6))
         ttk.Label(ybox, text="연도").grid(row=0, column=0, sticky="w")
         self.year_var = tk.StringVar(value=str(self.app.year))
         self.cb_year = ttk.Combobox(ybox, textvariable=self.year_var, values=YEAR_CHOICES, width=8)
@@ -920,33 +929,37 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(ybox, text="년").grid(row=0, column=2, sticky="w")
         ttk.Label(ybox, text=f"{YEAR_MIN}~{YEAR_MAX} 사이 선택 또는 직접 입력",
                   style="Sub.TLabel").grid(row=0, column=3, sticky="w", padx=(14, 0))
+        ttk.Label(ybox, text="경로의 {year}=작업 연도, {prev_year}=전년도",
+                  style="Sub.TLabel").grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
-        box = ttk.LabelFrame(self.tab_basic, text="경로 설정  ( {year}=선택 연도, {prev_year}=전년도 )",
-                             padding=(8, 4))
+        box = ttk.LabelFrame(self.tab_basic, text="경로 설정", padding=(8, 2))
         box.pack(fill="x", pady=(6, 0))
-        box.columnconfigure(1, weight=1)
         self.pvars = {}
         self.pcombos = {}
-        for r, (key, (label, default, kind)) in enumerate(SETTINGS.items()):
-            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=1)
-            var = tk.StringVar(value=self.app.settings[key])
-            hist = self.app.cfg["history"].get(key, [])
-            cb = ttk.Combobox(box, textvariable=var,
-                              values=list(dict.fromkeys([var.get(), default] + hist)))
-            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=1)
-            ttk.Button(box, text="찾아보기", width=9,
-                       command=lambda k=key, kd=kind: self.browse(k, kd)).grid(row=r, column=2, pady=1)
-            ttk.Button(box, text="기본값", width=7,
-                       command=lambda k=key, d=default: self.pvars[k].set(d)).grid(
-                row=r, column=3, padx=(4, 0), pady=1)
-            self.pvars[key] = var
-            self.pcombos[key] = cb
+        for g_title, g_keys in PATH_GROUPS:
+            grp = ttk.LabelFrame(box, text=g_title, padding=(8, 2))
+            grp.pack(fill="x", pady=(2, 3))
+            grp.columnconfigure(1, weight=1)
+            for r, key in enumerate(g_keys):
+                label, default, kind = SETTINGS[key]
+                ttk.Label(grp, text=label, width=30).grid(row=r, column=0, sticky="w", pady=1)
+                var = tk.StringVar(value=self.app.settings[key])
+                hist = self.app.cfg["history"].get(key, [])
+                cb = ttk.Combobox(grp, textvariable=var,
+                                  values=list(dict.fromkeys([var.get(), default] + hist)))
+                cb.grid(row=r, column=1, sticky="ew", padx=6, pady=1)
+                ttk.Button(grp, text="찾아보기", width=9,
+                           command=lambda k=key, kd=kind: self.browse(k, kd)).grid(row=r, column=2, pady=1)
+                ttk.Button(grp, text="기본값", width=7,
+                           command=lambda k=key, d=default: self.pvars[k].set(d)).grid(
+                    row=r, column=3, padx=(4, 0), pady=1)
+                self.pvars[key] = var
+                self.pcombos[key] = cb
 
         ttk.Label(box, text="※ gpkg 3종은 파일 경로 대신 폴더 경로만 지정해도 됩니다. "
                             "폴더면 연도에 맞는 파일을 찾아 쓰고, 입력 파일이 없으면 병합을 건너뜁니다.\n"
-                            "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·로그·GIS자료 대상)는 자동으로 만듭니다.",
-                  style="Sub.TLabel", justify="left").grid(
-            row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
+                            "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·복사이력 로그·GIS자료 대상)는 자동으로 만듭니다.",
+                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
         cbx = ttk.LabelFrame(self.tab_basic, padding=(8, 4),
                              text="GIS 파일 만들기·복사  (V 체크한 항목만 처리 · 해제하면 건너뜀)")
@@ -976,14 +989,14 @@ class SettingsDialog(tk.Toplevel):
         for flag, key, _ in COPY_ITEMS:
             self.sync_copy(flag, key)
 
-        buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=(8, 4))
-        buf.pack(fill="x", pady=(6, 0))
+        buf = ttk.LabelFrame(top_row, text="복사 설정", padding=(10, 6))
+        buf.pack(side="left", fill="both", expand=True, padx=(6, 0))
         ttk.Label(buf, text="복사 버퍼(MB)").grid(row=0, column=0, sticky="w")
         self.buf_var = tk.StringVar(value=str(self.app.buffer_mb))
         ttk.Combobox(buf, textvariable=self.buf_var, values=BUFFER_CHOICES,
                      width=6, state="readonly").grid(row=0, column=1, padx=8)
         ttk.Label(buf, text="네트워크 드라이브는 4~16MB 권장", style="Sub.TLabel").grid(
-            row=0, column=2, sticky="w")
+            row=1, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
     def sync_copy(self, flag, key):
         self.pcombos[key].configure(state="normal" if self.fvars[flag].get() else "disabled")
