@@ -23,6 +23,15 @@
   ],
   "shp_src": [
    "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년"
+  ],
+  "cur_target": [
+   "{gis_dst}"
+  ],
+  "out_target": [
+   "{gis_dst}"
+  ],
+  "shp_target": [
+   "{gis_dst}"
   ]
  },
  "last": {

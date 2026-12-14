@@ -31,7 +31,7 @@ shutil.copyfileobj = _copyfileobj_patched
 
 
 # ---------------- 연도 범위 ----------------
-YEAR_MIN = 2026
+YEAR_MIN = 2025
 YEAR_MAX = 2100
 YEAR_CHOICES = [str(y) for y in range(YEAR_MIN, YEAR_MAX + 1)]
 
@@ -531,10 +531,11 @@ def output_dirs(year, s):
     out_dir = os.path.dirname(out) if out.lower().endswith(".gpkg") else out
     lst = [
         ("CCTV 영상 대상", resolve(s["video_dst"], year)),
-        ("병합 결과 gpkg", out_dir),
         ("복사이력 로그", resolve(s["log_dir"], year)),
         ("GIS자료 대상", resolve(s["gis_dst"], year)),
     ]
+    if s.get("copy_out", True):
+        lst.insert(1, ("병합 결과 gpkg", out_dir))
     for flag, key, name in COPY_ITEMS:
         if s.get(flag):
             lst.append((f"{name} 복사 대상", resolve_target(s, key, year)))
@@ -596,6 +597,11 @@ class Ctx:
 # ---------------- 개별 작업 ----------------
 def task_merge(year, s, ctx):
     print(f"\n===== [1] CCTV촬영 파일 병합 ({year}년) =====")
+    if not s.get("copy_out", True):
+        # '병합 결과 gpkg' 체크 해제: 파일을 만들지 않고, 복사도 하지 않는다.
+        print("[건너뜀] 병합 결과 gpkg를 만들지 않습니다 (GIS 파일 복사의 '병합 결과 gpkg' 체크 해제)")
+        ctx.prog(1.0, "병합 건너뜀 (체크 해제)")
+        return
     cur_set = resolve(s["cur_gpkg"], year)
     prev_set = resolve(s["prev_gpkg"], year)
     cur_path = find_input(cur_set, f"CCTV촬영구간 {year}년*.gpkg")
@@ -671,7 +677,7 @@ def copy_gpkgs(year, s, ctx):
     }
     for flag, key, name in GPKG_ITEMS:
         if not s.get(flag):
-            print(f"[건너뜀] {name}: 복사 사용 안 함 (체크 해제)")
+            print(f"[건너뜀] {name}: 체크 해제 (복사하지 않음)")
             continue
         srcf = found[flag]
         if srcf is None:
@@ -943,7 +949,7 @@ class SettingsDialog(tk.Toplevel):
             row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
 
         cbx = ttk.LabelFrame(self.tab_basic, padding=(8, 4),
-                             text="GIS 파일 복사  (V 체크한 항목만 대상 폴더로 복사 · 해제하면 건너뜀)")
+                             text="GIS 파일 만들기·복사  (V 체크한 항목만 처리 · 해제하면 건너뜀)")
         cbx.pack(fill="x", pady=(6, 0))
         cbx.columnconfigure(1, weight=1)
         self.fvars = {}
@@ -965,7 +971,7 @@ class SettingsDialog(tk.Toplevel):
             self.pvars[key] = var
             self.pcombos[key] = cb
             self.fvars[flag] = fv
-        ttk.Label(cbx, text="※ 대상 폴더 기본값 {gis_dst} = 위 'GIS자료 대상 폴더'와 같은 폴더. 다른 폴더를 직접 지정해도 됩니다. (SHP는 원본 폴더 전체를 증분 복사)",
+        ttk.Label(cbx, text="※ 대상 폴더 기본값 {gis_dst} = 위 'GIS자료 대상 폴더'와 같은 폴더. 다른 폴더를 직접 지정해도 됩니다.\n※ 병합 결과 gpkg: 해제하면 파일을 만들지 않고 복사도 하지 않음 / 금년 기동반 촬영 gpkg: 직접 만드는 파일이 아니라 복사만 해당 / SHP 폴더: 원본 폴더를 복사만 함",
                   style="Sub.TLabel").grid(row=len(COPY_ITEMS), column=0, columnspan=4, sticky="w", pady=(4, 0))
         for flag, key, _ in COPY_ITEMS:
             self.sync_copy(flag, key)
