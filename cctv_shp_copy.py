@@ -1,6 +1,7 @@
 import geopandas as gpd
 import pandas as pd
 import datetime
+import fnmatch
 import shutil
 import os
 import re
@@ -420,10 +421,11 @@ MAX_RUNS = 30
 MAX_FILES_PER_RUN = 20000
 
 GIS = r"D:\hasu-pc\02-GIS 관련 자료\02-동대문구 하수도 GIS (SHP) 파일\1-추가사항\CCTV촬영구간"
+# gpkg 3종(cur/prev/out)은 '파일 경로' 또는 '폴더 경로' 둘 다 지정할 수 있다.
 SETTINGS = {
-    "cur_gpkg": ("금년 기동반 촬영 gpkg", GIS + r"\00-기동반 촬영\CCTV촬영구간 {year}년.gpkg", "file"),
-    "prev_gpkg": ("이전 통합본 gpkg", GIS + r"\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg", "file"),
-    "out_gpkg": ("병합 결과 gpkg (출력)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
+    "cur_gpkg": ("금년 기동반 촬영 gpkg (파일/폴더)", GIS + r"\00-기동반 촬영\CCTV촬영구간 {year}년.gpkg", "file"),
+    "prev_gpkg": ("이전 통합본 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg", "file"),
+    "out_gpkg": ("병합 결과 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
     "video_src": ("CCTV 영상 원본 폴더", r"Z:\01-CCTV촬영\01-기동반\{year}년", "dir"),
     "video_dst": ("CCTV 영상 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\03-CCTV영상\{year}년", "dir"),
     "log_dir": ("복사이력 로그 폴더", r"Z:\01-CCTV촬영\01-기동반\00-복사이력_log파일", "dir"),
@@ -478,6 +480,28 @@ def check_exists(path, label, is_dir=False):
         raise FileNotFoundError(f"{label} 경로가 없습니다: {path}")
 
 
+# ---------------- gpkg 입력/출력 경로 찾기 (파일 또는 폴더 지정) ----------------
+def find_input(path, pattern):
+    """path가 파일이면 그대로, 폴더면 pattern(예: 'CCTV촬영_통합_2025년등록*.gpkg')에 맞는 파일을 찾는다.
+    여러 개면 가장 최근에 수정된 파일. 없으면 None."""
+    if os.path.isfile(path):
+        return path
+    if os.path.isdir(path):
+        pat = pattern.lower()
+        cands = [os.path.join(path, n) for n in os.listdir(path)
+                 if fnmatch.fnmatch(n.lower(), pat) and os.path.isfile(os.path.join(path, n))]
+        if cands:
+            return max(cands, key=os.path.getmtime)
+    return None
+
+
+def output_path(path, year):
+    """출력 경로가 폴더면 기본 파일명으로 그 폴더에 저장한다."""
+    if os.path.isdir(path):
+        return os.path.join(path, f"CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg")
+    return path
+
+
 # ---------------- 작업 컨텍스트 (진행률 / 파일 현황 전달) ----------------
 class Ctx:
     def __init__(self, q, idx, n, name, shared):
@@ -515,11 +539,27 @@ class Ctx:
 # ---------------- 개별 작업 ----------------
 def task_merge(year, s, ctx):
     print(f"\n===== [1] CCTV촬영 파일 병합 ({year}년) =====")
-    cur_path = resolve(s["cur_gpkg"], year)
-    prev_path = resolve(s["prev_gpkg"], year)
-    out_path = resolve(s["out_gpkg"], year)
-    check_exists(cur_path, "금년 기동반 gpkg")
-    check_exists(prev_path, "이전 통합본 gpkg")
+    cur_set = resolve(s["cur_gpkg"], year)
+    prev_set = resolve(s["prev_gpkg"], year)
+    cur_path = find_input(cur_set, f"CCTV촬영구간 {year}년*.gpkg")
+    prev_path = find_input(prev_set, f"CCTV촬영_통합_{year - 1}년등록*.gpkg")
+    out_path = output_path(resolve(s["out_gpkg"], year), year)
+
+    # 입력 파일이 하나라도 없으면 오류로 멈추지 않고, 새 파일을 만들지 않은 채 이 작업만 건너뛴다.
+    missing = []
+    if prev_path is None:
+        missing.append((f"{year - 1}년 통합본", prev_set))
+    if cur_path is None:
+        missing.append((f"{year}년 촬영본", cur_set))
+    if missing:
+        for label, p in missing:
+            print(f"[건너뜀] {label} 파일이 없습니다: {p}")
+            ctx.rec("생략", f"병합 건너뜀 · {label} 없음", 0, p)
+        print("입력 파일이 없어 병합을 건너뜁니다. (결과 파일을 만들지 않음)")
+        ctx.prog(1.0, "병합 건너뜀 (입력 파일 없음)")
+        return
+    print(f"전년도 통합본: {prev_path}")
+    print(f"금년 촬영본: {cur_path}")
 
     ctx.prog(0.0, "금년 기동반 gpkg 읽는 중")
     cur = gpd.read_file(cur_path)
@@ -570,14 +610,19 @@ def task_shp(year, s, ctx):
     dest = resolve(s["gis_dst"], year)
     os.makedirs(dest, exist_ok=True)
     ctx.prog(0.0, "통합 gpkg 복사 중")
-    out_path = resolve(s["out_gpkg"], year)
-    try:
-        shutil.copy2(out_path, dest)
-        ctx.rec("복사", os.path.basename(out_path), os.path.getsize(out_path), "→ " + dest)
-        print("CCTV촬영 통합 파일 복사 완료")
-    except Exception as e:
-        ctx.rec("실패", os.path.basename(out_path), 0, str(e))
-        print(f"CCTV촬영 통합 파일 복사 오류: {e}")
+    out_path = output_path(resolve(s["out_gpkg"], year), year)
+    if not os.path.isfile(out_path):
+        # 병합이 건너뛰어져 결과 파일이 없으면 복사도 건너뛴다.
+        print(f"[건너뜀] 통합 gpkg가 없어 복사하지 않습니다: {out_path}")
+        ctx.rec("생략", f"{os.path.basename(out_path)} (통합 gpkg 없음)", 0, out_path)
+    else:
+        try:
+            shutil.copy2(out_path, dest)
+            ctx.rec("복사", os.path.basename(out_path), os.path.getsize(out_path), "→ " + dest)
+            print("CCTV촬영 통합 파일 복사 완료")
+        except Exception as e:
+            ctx.rec("실패", os.path.basename(out_path), 0, str(e))
+            print(f"CCTV촬영 통합 파일 복사 오류: {e}")
     ctx.prog(0.1, "빗물받이 SHP 파일 목록 확인 중")
 
     src2 = resolve(s["shp_src"], year)
@@ -625,7 +670,7 @@ TREE_COLS = [("time", "시각", 70, "center"), ("task", "작업", 80, "center"),
              ("status", "상태", 60, "center"), ("file", "파일", 420, "center"),
              ("size", "크기", 80, "center"), ("note", "비고", 220, "center")]
 ANCHOR_MAP = {"center": "center", "w": "w", "e": "e"}
-LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[복사 실패\]|\[설정 저장|-{10,})")
+LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[건너뜀\]|\[복사 실패\]|\[설정 저장|-{10,})")
 
 
 def match_filter(status, flt):
@@ -808,6 +853,10 @@ class SettingsDialog(tk.Toplevel):
                 row=r, column=3, padx=(4, 0), pady=1)
             self.pvars[key] = var
             self.pcombos[key] = cb
+
+        ttk.Label(box, text="※ gpkg 3종은 파일 경로 대신 폴더 경로만 지정해도 됩니다. "
+                            "폴더면 연도에 맞는 파일을 찾아 쓰고, 입력 파일이 없으면 병합을 건너뜁니다.",
+                  style="Sub.TLabel").grid(row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
 
         buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=(8, 4))
         buf.pack(fill="x", pady=(6, 0))
