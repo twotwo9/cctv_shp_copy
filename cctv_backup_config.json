@@ -34,6 +34,12 @@
   "log_dir": "Z:\\01-CCTV촬영\\01-기동반\\00-복사이력_log파일",
   "gis_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\06-GIS자료",
   "shp_src": "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년",
+  "cur_target": "{gis_dst}",
+  "out_target": "{gis_dst}",
+  "shp_target": "{gis_dst}",
+  "copy_cur": false,
+  "copy_out": true,
+  "copy_shp": true,
   "task": "전체 실행 (병합 → 영상 복사 → SHP 복사)",
   "buffer": 16,
   "year": 2026

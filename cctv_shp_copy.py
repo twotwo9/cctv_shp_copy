@@ -31,7 +31,7 @@ shutil.copyfileobj = _copyfileobj_patched
 
 
 # ---------------- 연도 범위 ----------------
-YEAR_MIN = 2025
+YEAR_MIN = 2026
 YEAR_MAX = 2100
 YEAR_CHOICES = [str(y) for y in range(YEAR_MIN, YEAR_MAX + 1)]
 
@@ -424,7 +424,7 @@ GIS = r"D:\hasu-pc\02-GIS 관련 자료\02-동대문구 하수도 GIS (SHP) 파�
 # gpkg 3종(cur/prev/out)은 '파일 경로' 또는 '폴더 경로' 둘 다 지정할 수 있다.
 SETTINGS = {
     "cur_gpkg": ("금년 기동반 촬영 gpkg (파일/폴더)", GIS + r"\00-기동반 촬영\CCTV촬영구간 {year}년.gpkg", "file"),
-    "prev_gpkg": ("이전 통합본 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg", "file"),
+    "prev_gpkg": ("전년도 통합본 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg", "file"),
     "out_gpkg": ("병합 결과 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
     "video_src": ("CCTV 영상 원본 폴더", r"Z:\01-CCTV촬영\01-기동반\{year}년", "dir"),
     "video_dst": ("CCTV 영상 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\03-CCTV영상\{year}년", "dir"),
@@ -433,6 +433,18 @@ SETTINGS = {
     "shp_src": ("빗물받이 준설 SHP 원본 폴더", r"\\출장소3\d\02-GIS 관련 자료(2024-09-23)\SHP 구글 업로드 파일\{year}년", "dir"),
 }
 BUFFER_CHOICES = ["1", "4", "8", "16", "32"]
+
+# gpkg 3종을 GIS자료 대상 폴더(또는 지정 폴더)로 복사할지 여부와 대상 폴더
+#   (복사 여부 키, 대상 폴더 키, 이름)
+COPY_ITEMS = [
+    ("copy_cur", "cur_target", "금년 기동반 촬영 gpkg"),
+    ("copy_out", "out_target", "병합 결과 gpkg"),
+    ("copy_shp", "shp_target", "빗물받이 준설 SHP 폴더"),
+]
+# gpkg 파일 항목(폴더 복사인 SHP 제외)
+GPKG_ITEMS = [it for it in COPY_ITEMS if it[0] != "copy_shp"]
+COPY_DEFAULTS = {"copy_cur": False, "copy_out": True, "copy_shp": True}
+TARGET_DEFAULT = "{gis_dst}"      # = 'GIS자료 대상 폴더'와 같은 폴더
 
 
 def _load_json(path, default):
@@ -474,6 +486,16 @@ def resolve(template, year):
     return template.format(year=year, prev_year=year - 1)
 
 
+def resolve_target(s, key, year):
+    """gpkg 복사 대상 폴더. 비었거나 {gis_dst}이면 'GIS자료 대상 폴더'를 쓴다."""
+    gis = resolve(s["gis_dst"], year)
+    v = (s.get(key) or "").strip()
+    if not v:
+        return gis
+    v = v.replace("{gis_dst}", gis.replace("{", "{{").replace("}", "}}"))
+    return resolve(v, year)
+
+
 def check_exists(path, label, is_dir=False):
     ok = os.path.isdir(path) if is_dir else os.path.isfile(path)
     if not ok:
@@ -507,12 +529,16 @@ def output_dirs(year, s):
     """작업 연도에 맞는 출력 폴더 목록 [(이름, 경로)]. 병합 결과는 파일 경로면 그 파일이 들어갈 폴더."""
     out = resolve(s["out_gpkg"], year)
     out_dir = os.path.dirname(out) if out.lower().endswith(".gpkg") else out
-    return [
+    lst = [
         ("CCTV 영상 대상", resolve(s["video_dst"], year)),
         ("병합 결과 gpkg", out_dir),
         ("복사이력 로그", resolve(s["log_dir"], year)),
         ("GIS자료 대상", resolve(s["gis_dst"], year)),
     ]
+    for flag, key, name in COPY_ITEMS:
+        if s.get(flag):
+            lst.append((f"{name} 복사 대상", resolve_target(s, key, year)))
+    return lst
 
 
 def ensure_output_dirs(year, s):
@@ -600,7 +626,7 @@ def task_merge(year, s, ctx):
     cur['촬영일'] = cur['촬영일'].astype(str)
     cur['촬영년도'] = cur['촬영일'].str.slice(stop=4)
 
-    ctx.prog(0.15, "이전 통합본 gpkg 읽는 중")
+    ctx.prog(0.15, "전년도 통합본 gpkg 읽는 중")
     total = gpd.read_file(prev_path)
 
     ctx.prog(0.55, "병합 및 컬럼 계산 중")
@@ -636,27 +662,52 @@ def task_video(year, s, ctx):
     ctx.prog(1.0, "영상 복사 완료")
 
 
+def copy_gpkgs(year, s, ctx):
+    """체크(V)된 gpkg만 각자의 대상 폴더로 복사한다. 체크 해제된 파일은 건너뛴다."""
+    out_p = output_path(resolve(s["out_gpkg"], year), year)
+    found = {
+        "copy_cur": find_input(resolve(s["cur_gpkg"], year), f"CCTV촬영구간 {year}년*.gpkg"),
+        "copy_out": out_p if os.path.isfile(out_p) else None,
+    }
+    for flag, key, name in GPKG_ITEMS:
+        if not s.get(flag):
+            print(f"[건너뜀] {name}: 복사 사용 안 함 (체크 해제)")
+            continue
+        srcf = found[flag]
+        if srcf is None:
+            print(f"[건너뜀] {name}: 파일이 없어 복사하지 않습니다")
+            ctx.rec("생략", f"{name} (파일 없음)", 0, "")
+            continue
+        try:
+            dest_dir = resolve_target(s, key, year)
+            dst = os.path.join(dest_dir, os.path.basename(srcf))
+            if os.path.normcase(os.path.abspath(srcf)) == os.path.normcase(os.path.abspath(dst)):
+                print(f"[건너뜀] {name}: 원본과 대상이 같은 위치입니다")
+                ctx.rec("생략", os.path.basename(srcf), 0, "원본과 같은 위치")
+                continue
+            os.makedirs(dest_dir, exist_ok=True)
+            shutil.copy2(srcf, dst)
+            ctx.rec("복사", os.path.basename(srcf), os.path.getsize(dst), "→ " + dest_dir)
+            print(f"{name} 복사 완료 → {dest_dir}")
+        except Exception as e:
+            ctx.rec("실패", os.path.basename(srcf), 0, str(e))
+            print(f"[오류] {name} 복사 실패: {e}")
+
+
 def task_shp(year, s, ctx):
     print(f"\n===== [3] SHP(GPKG) 파일 복사 ({year}년) =====")
     dest = resolve(s["gis_dst"], year)
     os.makedirs(dest, exist_ok=True)
-    ctx.prog(0.0, "통합 gpkg 복사 중")
-    out_path = output_path(resolve(s["out_gpkg"], year), year)
-    if not os.path.isfile(out_path):
-        # 병합이 건너뛰어져 결과 파일이 없으면 복사도 건너뛴다.
-        print(f"[건너뜀] 통합 gpkg가 없어 복사하지 않습니다: {out_path}")
-        ctx.rec("생략", f"{os.path.basename(out_path)} (통합 gpkg 없음)", 0, out_path)
-    else:
-        try:
-            shutil.copy2(out_path, dest)
-            ctx.rec("복사", os.path.basename(out_path), os.path.getsize(out_path), "→ " + dest)
-            print("CCTV촬영 통합 파일 복사 완료")
-        except Exception as e:
-            ctx.rec("실패", os.path.basename(out_path), 0, str(e))
-            print(f"CCTV촬영 통합 파일 복사 오류: {e}")
+    ctx.prog(0.0, "gpkg 파일 복사 중")
+    copy_gpkgs(year, s, ctx)
+    if not s.get("copy_shp"):
+        print("[건너뜀] 빗물받이 준설 SHP 폴더: 복사 사용 안 함 (체크 해제)")
+        ctx.prog(1.0, "SHP 복사 건너뜀")
+        return
     ctx.prog(0.1, "빗물받이 SHP 파일 목록 확인 중")
 
     src2 = resolve(s["shp_src"], year)
+    dest2 = resolve_target(s, "shp_target", year)
     log2 = os.path.join(resolve(s["log_dir"], year), f'{year}년_SHP복사_목록(로그파일).txt')
 
     def on_p(db, tb, df, tf):
@@ -664,8 +715,8 @@ def task_shp(year, s, ctx):
         ctx.prog(0.1 + 0.9 * frac, f"SHP 파일 {df}/{tf} · {fmt_size(db)}/{fmt_size(tb)}")
 
     try:
-        c, sk, f = incremental_copy(src2, dest, log2, on_p, ctx.file_cb())
-        print(f"빗물받이 준설 SHP: 복사 {len(c)} / 생략 {len(sk)} / 실패 {len(f)}")
+        c, sk, f = incremental_copy(src2, dest2, log2, on_p, ctx.file_cb())
+        print(f"빗물받이 준설 SHP → {dest2}: 복사 {len(c)} / 생략 {len(sk)} / 실패 {len(f)}")
     except Exception as e:
         ctx.rec("실패", src2, 0, f"네트워크 경로 오류: {e}")
         print(f"빗물받이 준설 SHP 네트워크 경로 오류: {e}")
@@ -891,6 +942,34 @@ class SettingsDialog(tk.Toplevel):
                   style="Sub.TLabel", justify="left").grid(
             row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
 
+        cbx = ttk.LabelFrame(self.tab_basic, padding=(8, 4),
+                             text="GIS 파일 복사  (V 체크한 항목만 대상 폴더로 복사 · 해제하면 건너뜀)")
+        cbx.pack(fill="x", pady=(6, 0))
+        cbx.columnconfigure(1, weight=1)
+        self.fvars = {}
+        for r, (flag, key, name) in enumerate(COPY_ITEMS):
+            fv = tk.BooleanVar(value=self.app.flags.get(flag, COPY_DEFAULTS[flag]))
+            ttk.Checkbutton(cbx, text=name, variable=fv, width=24,
+                            command=lambda f=flag, k=key: self.sync_copy(f, k)).grid(
+                row=r, column=0, sticky="w", pady=1)
+            var = tk.StringVar(value=self.app.settings[key])
+            hist = self.app.cfg["history"].get(key, [])
+            cb = ttk.Combobox(cbx, textvariable=var,
+                              values=list(dict.fromkeys([var.get(), TARGET_DEFAULT] + hist)))
+            cb.grid(row=r, column=1, sticky="ew", padx=6, pady=1)
+            ttk.Button(cbx, text="찾아보기", width=9,
+                       command=lambda k=key: self.browse(k, "dir")).grid(row=r, column=2, pady=1)
+            ttk.Button(cbx, text="기본값", width=7,
+                       command=lambda k=key: self.pvars[k].set(TARGET_DEFAULT)).grid(
+                row=r, column=3, padx=(4, 0), pady=1)
+            self.pvars[key] = var
+            self.pcombos[key] = cb
+            self.fvars[flag] = fv
+        ttk.Label(cbx, text="※ 대상 폴더 기본값 {gis_dst} = 위 'GIS자료 대상 폴더'와 같은 폴더. 다른 폴더를 직접 지정해도 됩니다. (SHP는 원본 폴더 전체를 증분 복사)",
+                  style="Sub.TLabel").grid(row=len(COPY_ITEMS), column=0, columnspan=4, sticky="w", pady=(4, 0))
+        for flag, key, _ in COPY_ITEMS:
+            self.sync_copy(flag, key)
+
         buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=(8, 4))
         buf.pack(fill="x", pady=(6, 0))
         ttk.Label(buf, text="복사 버퍼(MB)").grid(row=0, column=0, sticky="w")
@@ -899,6 +978,9 @@ class SettingsDialog(tk.Toplevel):
                      width=6, state="readonly").grid(row=0, column=1, padx=8)
         ttk.Label(buf, text="네트워크 드라이브는 4~16MB 권장", style="Sub.TLabel").grid(
             row=0, column=2, sticky="w")
+
+    def sync_copy(self, flag, key):
+        self.pcombos[key].configure(state="normal" if self.fvars[flag].get() else "disabled")
 
     def browse(self, key, kind):
         init = os.path.dirname(self.pvars[key].get().split("{")[0]) or None
@@ -1130,7 +1212,7 @@ class SettingsDialog(tk.Toplevel):
             return
         try:
             for v in paths.values():
-                resolve(v, 2000)
+                resolve(v.replace("{gis_dst}", "x"), 2000)
         except (KeyError, IndexError, ValueError) as e:
             self.tv.select(self.tab_basic)
             messagebox.showerror(
@@ -1149,7 +1231,7 @@ class SettingsDialog(tk.Toplevel):
             messagebox.showerror("오류", str(e), parent=self)
             return
         self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work, self.work_font,
-                           sizes, self.auto_var.get())
+                           sizes, self.auto_var.get(), {f: v.get() for f, v in self.fvars.items()})
         self.destroy()
 
 
@@ -1233,6 +1315,8 @@ class App(tk.Tk):
         self.cfg.setdefault("history", {})
         last = self.cfg.get("last", {})
         self.settings = {k: last.get(k, v[1]) for k, v in SETTINGS.items()}
+        self.settings.update({k: last.get(k, TARGET_DEFAULT) for _, k, _ in COPY_ITEMS})
+        self.flags = {f: bool(last.get(f, d)) for f, d in COPY_DEFAULTS.items()}
         self.buffer_mb = int(last.get("buffer", 16))
         self.year = clamp_year(last.get("year", datetime.date.today().year))
         self.theme = sanitize_theme(self.cfg.get("theme"))
@@ -1475,7 +1559,7 @@ class App(tk.Tk):
 
     # ----- 출력 폴더 미리 만들기 (저장 시 / 실행 직전 공통)
     def make_output_dirs(self, when):
-        created, failed = ensure_output_dirs(self.year, self.settings)
+        created, failed = ensure_output_dirs(self.year, {**self.settings, **self.flags})
         for name, path in created:
             self.append(f"[폴더 생성] ({when}) {name}: {path}\n")
         for name, path, why in failed:
@@ -1483,10 +1567,11 @@ class App(tk.Tk):
         return created, failed
 
     # ----- 설정 적용
-    def apply_all(self, year, paths, buffer_mb, theme, font, sizes, auto):
+    def apply_all(self, year, paths, buffer_mb, theme, font, sizes, auto, flags):
         global BUFFER_MB
         self.year = year
         self.settings = paths
+        self.flags = {f: bool(flags.get(f, COPY_DEFAULTS[f])) for f in COPY_DEFAULTS}
         self.buffer_mb = buffer_mb
         BUFFER_MB = buffer_mb
         for k, val in paths.items():
@@ -1505,11 +1590,11 @@ class App(tk.Tk):
             self.apply_main_size()
         self.persist()
         self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / "
-                    f"경로·색상·글꼴·창 크기 적용\n")
+                    f"경로·GIS 복사·색상·글꼴·창 크기 적용\n")
         self.make_output_dirs("저장 시")
 
     def persist(self):
-        self.cfg["last"] = {**self.settings, "task": self.task_var.get(),
+        self.cfg["last"] = {**self.settings, **self.flags, "task": self.task_var.get(),
                             "buffer": self.buffer_mb, "year": self.year}
         self.cfg["theme"] = dict(self.theme)
         self.cfg["font"] = dict(self.font)
@@ -1624,7 +1709,7 @@ class App(tk.Tk):
         self.run_btn.configure(state="disabled")
         self.running = True
         threading.Thread(target=self.worker,
-                         args=(funcs, self.year, dict(self.settings)), daemon=True).start()
+                         args=(funcs, self.year, {**self.settings, **self.flags}), daemon=True).start()
 
     def worker(self, funcs, year, s):
         old_stdout = sys.stdout
