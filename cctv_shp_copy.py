@@ -620,9 +620,10 @@ class QueueWriter:
 # ---------------- 현황 표 (Treeview + 색 지정 가능한 제목줄 + 줄무늬) ----------------
 FILTERS = ["전체", "복사", "생략", "실패"]
 HEADER_H = 28
+# 모든 열(제목줄 + 표 안 내용)을 가운데 정렬
 TREE_COLS = [("time", "시각", 70, "center"), ("task", "작업", 80, "center"),
-             ("status", "상태", 60, "center"), ("file", "파일", 420, "w"),
-             ("size", "크기", 80, "e"), ("note", "비고", 220, "w")]
+             ("status", "상태", 60, "center"), ("file", "파일", 420, "center"),
+             ("size", "크기", 80, "center"), ("note", "비고", 220, "center")]
 ANCHOR_MAP = {"center": "center", "w": "w", "e": "e"}
 LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[복사 실패\]|\[설정 저장|-{10,})")
 
@@ -913,11 +914,12 @@ class SettingsDialog(tk.Toplevel):
                        "※ '로그' 탭 색은 오른쪽 '로그 글자색 / 로그 배경색'에서 바꿉니다. 버튼과 진행 바는 기본 모양을 유지합니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(8, 0))
 
-    # ----- 창 크기 탭 (가로로만 늘어나고, 줄 사이 세로 간격은 촘촘하게 유지)
+    # ----- 창 크기 탭: [창 이름] [가로] × [세로] --(5cm)-- [현재 크기] [최소 크기 안내]
     def build_size(self):
         box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=(14, 8))
         box.pack(fill="x")
-        box.columnconfigure(4, weight=1)
+        gap_px = int(round(self.winfo_fpixels("5c")))     # 5cm (화면 해상도에 맞춰 px로 환산)
+        box.columnconfigure(6, weight=1)
         self.wvars, self.hvars = {}, {}
         for r, (key, label) in enumerate(WIN_KEYS):
             w, h = self.app.win_size[key]
@@ -926,11 +928,13 @@ class SettingsDialog(tk.Toplevel):
             ttk.Combobox(box, textvariable=wv, values=WIDTH_CHOICES, width=7).grid(row=r, column=1, pady=3)
             ttk.Label(box, text="×").grid(row=r, column=2, padx=8)
             ttk.Combobox(box, textvariable=hv, values=HEIGHT_CHOICES, width=7).grid(row=r, column=3, pady=3)
-            mw, mh = WIN_MIN[key]
-            ttk.Label(box, text=f"최소 {mw}×{mh}", style="Sub.TLabel").grid(row=r, column=4, padx=14, sticky="w")
             if key in ("main", "settings"):
                 ttk.Button(box, text="현재 크기", width=10,
-                           command=lambda k=key: self.use_current(k)).grid(row=r, column=5, pady=3)
+                           command=lambda k=key: self.use_current(k)).grid(
+                    row=r, column=4, pady=3, padx=(gap_px, 0))
+            mw, mh = WIN_MIN[key]
+            ttk.Label(box, text=f"최소 {mw}×{mh}", style="Sub.TLabel").grid(
+                row=r, column=5, padx=(14, 0), sticky="w")
             self.wvars[key], self.hvars[key] = wv, hv
 
         opt = ttk.LabelFrame(self.tab_size, text="옵션", padding=12)

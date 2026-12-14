@@ -42,7 +42,7 @@
   "win_fg": "#3b3226",
   "win_bg": "#f4efe6",
   "list_fg": "#3b3226",
-  "list_bg": "#fbf8f1",
+  "list_bg": "#f8f2e7",
   "head_fg": "#3b3226",
   "head_bg": "#e8dfcf",
   "stat_fg": "#3b3226",
@@ -68,7 +68,7 @@
    780
   ],
   "settings": [
-   1020,
+   1417,
    740
   ],
   "history": [
