@@ -502,6 +502,37 @@ def output_path(path, year):
     return path
 
 
+# ---------------- 출력 폴더 미리 만들기 (설정 저장 시 / 실행 직전) ----------------
+def output_dirs(year, s):
+    """작업 연도에 맞는 출력 폴더 목록 [(이름, 경로)]. 병합 결과는 파일 경로면 그 파일이 들어갈 폴더."""
+    out = resolve(s["out_gpkg"], year)
+    out_dir = os.path.dirname(out) if out.lower().endswith(".gpkg") else out
+    return [
+        ("CCTV 영상 대상", resolve(s["video_dst"], year)),
+        ("병합 결과 gpkg", out_dir),
+        ("복사이력 로그", resolve(s["log_dir"], year)),
+        ("GIS자료 대상", resolve(s["gis_dst"], year)),
+    ]
+
+
+def ensure_output_dirs(year, s):
+    """없는 출력 폴더만 만든다. (만든 목록, 실패 목록[(이름, 경로, 사유)]) 반환.
+    연결되지 않은 드라이브 등으로 실패해도 프로그램은 멈추지 않는다."""
+    created, failed, seen = [], [], set()
+    for name, path in output_dirs(year, s):
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        if os.path.isdir(path):
+            continue
+        try:
+            os.makedirs(path, exist_ok=True)
+            created.append((name, path))
+        except Exception as e:
+            failed.append((name, path, str(e)))
+    return created, failed
+
+
 # ---------------- 작업 컨텍스트 (진행률 / 파일 현황 전달) ----------------
 class Ctx:
     def __init__(self, q, idx, n, name, shared):
@@ -670,7 +701,7 @@ TREE_COLS = [("time", "시각", 70, "center"), ("task", "작업", 80, "center"),
              ("status", "상태", 60, "center"), ("file", "파일", 420, "center"),
              ("size", "크기", 80, "center"), ("note", "비고", 220, "center")]
 ANCHOR_MAP = {"center": "center", "w": "w", "e": "e"}
-LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[건너뜀\]|\[복사 실패\]|\[설정 저장|-{10,})")
+LOG_HL_RE = re.compile(r"^\s*(=====|\[오류\]|\[경고\]|\[건너뜀\]|\[폴더 생성\]|\[복사 실패\]|\[설정 저장|-{10,})")
 
 
 def match_filter(status, flt):
@@ -855,8 +886,10 @@ class SettingsDialog(tk.Toplevel):
             self.pcombos[key] = cb
 
         ttk.Label(box, text="※ gpkg 3종은 파일 경로 대신 폴더 경로만 지정해도 됩니다. "
-                            "폴더면 연도에 맞는 파일을 찾아 쓰고, 입력 파일이 없으면 병합을 건너뜁니다.",
-                  style="Sub.TLabel").grid(row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
+                            "폴더면 연도에 맞는 파일을 찾아 쓰고, 입력 파일이 없으면 병합을 건너뜁니다.\n"
+                            "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·로그·GIS자료 대상)는 자동으로 만듭니다.",
+                  style="Sub.TLabel", justify="left").grid(
+            row=len(SETTINGS), column=0, columnspan=4, sticky="w", pady=(4, 0))
 
         buf = ttk.LabelFrame(self.tab_basic, text="복사 설정", padding=(8, 4))
         buf.pack(fill="x", pady=(6, 0))
@@ -1440,6 +1473,15 @@ class App(tk.Tk):
         if text is not None:
             self.status_var.set(text)
 
+    # ----- 출력 폴더 미리 만들기 (저장 시 / 실행 직전 공통)
+    def make_output_dirs(self, when):
+        created, failed = ensure_output_dirs(self.year, self.settings)
+        for name, path in created:
+            self.append(f"[폴더 생성] ({when}) {name}: {path}\n")
+        for name, path, why in failed:
+            self.append(f"[경고] ({when}) {name} 폴더를 만들지 못했습니다: {path} ({why})\n")
+        return created, failed
+
     # ----- 설정 적용
     def apply_all(self, year, paths, buffer_mb, theme, font, sizes, auto):
         global BUFFER_MB
@@ -1464,6 +1506,7 @@ class App(tk.Tk):
         self.persist()
         self.append(f"[설정 저장 완료] 작업 연도 {year}년 / 복사 버퍼 {buffer_mb}MB / "
                     f"경로·색상·글꼴·창 크기 적용\n")
+        self.make_output_dirs("저장 시")
 
     def persist(self):
         self.cfg["last"] = {**self.settings, "task": self.task_var.get(),
@@ -1567,6 +1610,7 @@ class App(tk.Tk):
         global BUFFER_MB
         BUFFER_MB = self.buffer_mb
         self.persist()
+        self.make_output_dirs("실행 직전")
         funcs = TASKS[self.task_var.get()]
 
         self.records = []
