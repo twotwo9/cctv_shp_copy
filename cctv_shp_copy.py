@@ -132,6 +132,14 @@ THEME_KEYS = [
 ]
 LEFT_N = 9
 
+# 설정 창 항목(박스)의 윤곽선·제목 색 (굵기 line_w 는 따로 선택)
+BOX_KEYS = [
+    ("line", "윤곽선 색"),
+    ("box_fg", "제목 글자색"),
+    ("box_bg", "제목 배경색"),
+]
+LINE_W_CHOICES = ["1", "2", "3", "4", "5", "6"]
+
 PRESETS = {
     "기본(밝게)": {
         "win_fg": "#1f2f5c", "win_bg": "#f4f6fa",
@@ -139,35 +147,40 @@ PRESETS = {
         "stat_fg": "#1f2f5c", "stat_bg": "#e9eef7", "tab": "#2b5fb8",
         "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
         "copy": "#0a7a2f", "create": "#0b5ed7", "skip": "#8a8a8a", "fail": "#c62828",
-        "fail_bg": "#fdecea", "status_color": "on"},
+        "fail_bg": "#fdecea", "status_color": "on",
+        "line": "#b4bacb", "line_w": 1, "box_fg": "#1f2f5c", "box_bg": "#f4f6fa"},
     "다크": {
         "win_fg": "#e6e6e6", "win_bg": "#2b2b2b",
         "list_fg": "#e6e6e6", "list_bg": "#1e1e1e", "head_fg": "#f2f2f2", "head_bg": "#3d3d3d",
         "stat_fg": "#e6e6e6", "stat_bg": "#363636", "tab": "#3b82f6",
         "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
         "copy": "#4ade80", "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b",
-        "fail_bg": "#4a1f1f", "status_color": "on"},
+        "fail_bg": "#4a1f1f", "status_color": "on",
+        "line": "#636363", "line_w": 1, "box_fg": "#e6e6e6", "box_bg": "#2b2b2b"},
     "로그와 같은 검정+노랑": {
         "win_fg": "#1f2f5c", "win_bg": "#f4f6fa",
         "list_fg": "#ffd93b", "list_bg": "#000000", "head_fg": "#ffd93b", "head_bg": "#333333",
         "stat_fg": "#1f2f5c", "stat_bg": "#e9eef7", "tab": "#2b5fb8",
         "log_fg": "#ffd93b", "log_bg": "#000000", "log_hl": "#ffffff",
         "copy": "#4ade80", "create": "#60a5fa", "skip": "#9ca3af", "fail": "#ff6b6b",
-        "fail_bg": "#4a1f1f", "status_color": "off"},
+        "fail_bg": "#4a1f1f", "status_color": "off",
+        "line": "#b4bacb", "line_w": 1, "box_fg": "#1f2f5c", "box_bg": "#f4f6fa"},
     "고대비": {
         "win_fg": "#000000", "win_bg": "#ffffff",
         "list_fg": "#000000", "list_bg": "#ffffff", "head_fg": "#ffffff", "head_bg": "#000000",
         "stat_fg": "#000000", "stat_bg": "#ffffff", "tab": "#000000",
         "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffff00",
         "copy": "#006400", "create": "#0000cd", "skip": "#555555", "fail": "#b00000",
-        "fail_bg": "#ffd6d6", "status_color": "on"},
+        "fail_bg": "#ffd6d6", "status_color": "on",
+        "line": "#000000", "line_w": 2, "box_fg": "#000000", "box_bg": "#ffffff"},
     "눈이 편한 베이지": {
         "win_fg": "#3b3226", "win_bg": "#f4efe6",
         "list_fg": "#3b3226", "list_bg": "#fbf8f1", "head_fg": "#3b3226", "head_bg": "#e8dfcf",
         "stat_fg": "#3b3226", "stat_bg": "#ece4d3", "tab": "#b07a2a",
         "log_fg": "#3b3226", "log_bg": "#fbf8f1", "log_hl": "#b45309",
         "copy": "#2f7d4f", "create": "#2a6fb0", "skip": "#9a8f80", "fail": "#b3382c",
-        "fail_bg": "#f6dcd6", "status_color": "on"},
+        "fail_bg": "#f6dcd6", "status_color": "on",
+        "line": "#bdb6ac", "line_w": 1, "box_fg": "#3b3226", "box_bg": "#f4efe6"},
 }
 CUSTOM_PRESET = "사용자 지정"
 DEFAULT_THEME = PRESETS["기본(밝게)"]
@@ -197,6 +210,12 @@ def sanitize_theme(raw):
             if k == "status_color":
                 if v in ("on", "off"):
                     t[k] = v
+            elif k == "line_w":
+                try:
+                    if 1 <= int(v) <= 6:
+                        t[k] = int(v)
+                except (TypeError, ValueError):
+                    pass
             elif isinstance(v, str) and HEX_RE.match(v):
                 t[k] = v.lower()
         if "head_fg" not in raw:
@@ -207,6 +226,13 @@ def sanitize_theme(raw):
             t["stat_fg"] = t["win_fg"]
         if "stat_bg" not in raw:
             t["stat_bg"] = mix(t["win_bg"], t["win_fg"], 0.06)
+        # 예전 설정에는 항목 윤곽선·제목 색이 없다: 창 색에서 이어받음 (기존 모양 유지)
+        if "box_fg" not in raw:
+            t["box_fg"] = t["win_fg"]
+        if "box_bg" not in raw:
+            t["box_bg"] = t["win_bg"]
+        if "line" not in raw:
+            t["line"] = mix(t["win_bg"], t["win_fg"], 0.3)
     return t
 
 
@@ -284,6 +310,87 @@ class TabView(tk.Frame):
                 lbl.configure(bg=accent, fg=contrast_fg(accent))
             else:
                 lbl.configure(bg=idle_bg, fg=idle_fg)
+
+
+# ---------------- 항목(박스): 윤곽선 색·굵기, 제목 글자/배경색 조절 가능 ----------------
+# 모양은 기존 LabelFrame과 같다: 사각 윤곽선 + 윗줄 왼쪽에 걸친 제목.
+BOX_STYLE = {"line": "#b4bacb", "line_w": 1, "box_fg": "#1f2f5c", "box_bg": "#f4f6fa", "win_bg": "#f4f6fa"}
+BOXES = []
+
+
+class _BoxInner(tk.Frame):
+    """박스 안쪽 공간. 자식 위젯은 이 프레임에 넣고, pack/grid/place는 박스 전체에 적용된다."""
+
+    def __init__(self, master, outer):
+        super().__init__(master, bd=0, highlightthickness=0)
+        self._outer = outer
+
+    def pack(self, *a, **k):
+        return self._outer.pack(*a, **k)
+
+    def grid(self, *a, **k):
+        return self._outer.grid(*a, **k)
+
+    def place(self, *a, **k):
+        return self._outer.place(*a, **k)
+
+    def pack_forget(self):
+        return self._outer.pack_forget()
+
+    def grid_forget(self):
+        return self._outer.grid_forget()
+
+
+class _Box:
+    def __init__(self, parent, text, padding):
+        if isinstance(padding, (tuple, list)):
+            self.px, self.py = int(padding[0]), int(padding[1])
+        else:
+            self.px = self.py = int(padding)
+        self.outer = tk.Frame(parent, bd=0, highlightthickness=0)
+        self.border = tk.Frame(self.outer, bd=0)
+        self.border.pack(fill="both", expand=True)
+        self.inner = _BoxInner(self.border, self.outer)
+        tk.Frame.pack(self.inner, fill="both", expand=True)
+        self.title = tk.Label(self.outer, text=text, font="UIBold", bd=0, padx=4, pady=0)
+        if text:
+            self.title.place(x=12, y=0)
+        self.has_title = bool(text)
+        self.inner.box = self
+        BOXES.append(self)
+        self.restyle()
+
+    def alive(self):
+        try:
+            return bool(self.outer.winfo_exists())
+        except tk.TclError:
+            return False
+
+    def restyle(self):
+        st = BOX_STYLE
+        w = int(st["line_w"])
+        th = (tkfont.nametofont("UIBold").metrics("linespace") + 2) if self.has_title else 0
+        half = th // 2
+        self.outer.configure(bg=st["win_bg"])
+        self.border.configure(bg=st["win_bg"], highlightthickness=w,
+                              highlightbackground=st["line"], highlightcolor=st["line"])
+        self.border.pack_configure(pady=(half, 0))
+        self.inner.configure(bg=st["win_bg"])
+        top = max(self.py, th - half - w + 3) if self.has_title else self.py
+        tk.Frame.pack_configure(self.inner, padx=self.px, pady=(top, self.py))
+        self.title.configure(bg=st["box_bg"], fg=st["box_fg"])
+        self.title.lift()
+
+
+def BoxFrame(parent, text="", padding=0):
+    """ttk.LabelFrame 대신 쓰는 박스. 반환값에 자식 위젯을 넣고 pack/grid 한다."""
+    return _Box(parent, text, padding).inner
+
+
+def restyle_boxes():
+    BOXES[:] = [b for b in BOXES if b.alive()]
+    for b in BOXES:
+        b.restyle()
 
 
 # ---------------- 공통 헬퍼 ----------------
@@ -920,7 +1027,7 @@ class SettingsDialog(tk.Toplevel):
     def build_basic(self):
         top_row = ttk.Frame(self.tab_basic)
         top_row.pack(fill="x")
-        ybox = ttk.LabelFrame(top_row, text="작업 연도", padding=(10, 6))
+        ybox = BoxFrame(top_row, text="작업 연도", padding=(10, 6))
         ybox.pack(side="left", fill="both", expand=True, padx=(0, 6))
         ttk.Label(ybox, text="연도").grid(row=0, column=0, sticky="w")
         self.year_var = tk.StringVar(value=str(self.app.year))
@@ -932,12 +1039,12 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(ybox, text="경로의 {year}=작업 연도, {prev_year}=전년도",
                   style="Sub.TLabel").grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
-        box = ttk.LabelFrame(self.tab_basic, text="경로 설정", padding=(8, 2))
+        box = BoxFrame(self.tab_basic, text="경로 설정", padding=(8, 2))
         box.pack(fill="x", pady=(6, 0))
         self.pvars = {}
         self.pcombos = {}
         for g_title, g_keys in PATH_GROUPS:
-            grp = ttk.LabelFrame(box, text=g_title, padding=(8, 2))
+            grp = BoxFrame(box, text=g_title, padding=(8, 2))
             grp.pack(fill="x", pady=(2, 3))
             grp.columnconfigure(1, weight=1)
             for r, key in enumerate(g_keys):
@@ -961,7 +1068,7 @@ class SettingsDialog(tk.Toplevel):
                             "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·복사이력 로그·GPKG자료 대상)는 자동으로 만듭니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
-        cbx = ttk.LabelFrame(self.tab_basic, padding=(8, 4),
+        cbx = BoxFrame(self.tab_basic, padding=(8, 4),
                              text="GIS 파일 만들기·복사  (V 체크한 항목만 처리 · 해제하면 건너뜀)")
         cbx.pack(fill="x", pady=(6, 0))
         cbx.columnconfigure(1, weight=1)
@@ -989,7 +1096,7 @@ class SettingsDialog(tk.Toplevel):
         for flag, key, _ in COPY_ITEMS:
             self.sync_copy(flag, key)
 
-        buf = ttk.LabelFrame(top_row, text="복사 설정", padding=(10, 6))
+        buf = BoxFrame(top_row, text="복사 설정", padding=(10, 6))
         buf.pack(side="left", fill="both", expand=True, padx=(6, 0))
         ttk.Label(buf, text="복사 버퍼(MB)").grid(row=0, column=0, sticky="w")
         self.buf_var = tk.StringVar(value=str(self.app.buffer_mb))
@@ -1016,7 +1123,7 @@ class SettingsDialog(tk.Toplevel):
 
     # ----- 화면 색상 탭: 항상 글자색 -> 배경색 순서.
     def build_color(self):
-        cbox = ttk.LabelFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)",
+        cbox = BoxFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)",
                               padding=(12, 6))
         cbox.pack(fill="x")
 
@@ -1063,10 +1170,28 @@ class SettingsDialog(tk.Toplevel):
             self.cvars[key] = var
             self.swatches[key] = sw
 
+        lbox = BoxFrame(self.tab_color, text="항목 박스 윤곽선 · 제목  (설정 창의 모든 항목 박스에 적용)",
+                        padding=(12, 6))
+        lbox.pack(fill="x", pady=(8, 0))
+        for c in (0, 5):
+            lbox.columnconfigure(c, minsize=150)
+            lbox.columnconfigure(c + 2, weight=1)
+        lbox.columnconfigure(4, minsize=70)
+        ttk.Separator(lbox, orient="vertical").grid(row=0, column=4, rowspan=2, sticky="ns", padx=30)
+        self.add_color_row(lbox, 0, 0, "line", "윤곽선 색")
+        ttk.Label(lbox, text="윤곽선 굵기").grid(row=1, column=0, sticky="w", pady=(4, 1))
+        self.lw_var = tk.StringVar(value=str(self.work["line_w"]))
+        lw = ttk.Combobox(lbox, textvariable=self.lw_var, values=LINE_W_CHOICES, state="readonly", width=5)
+        lw.grid(row=1, column=2, sticky="w", padx=6, pady=(4, 1))
+        ttk.Label(lbox, text="px", style="Sub.TLabel").grid(row=1, column=3, sticky="w", pady=(4, 1))
+        lw.bind("<<ComboboxSelected>>", lambda e: self.on_line_w())
+        self.add_color_row(lbox, 0, 5, "box_fg", "제목 글자색")
+        self.add_color_row(lbox, 1, 5, "box_bg", "제목 배경색", top_gap=4)
+
         bottom = ttk.Frame(self.tab_color)
         bottom.pack(fill="x", pady=(8, 0))
 
-        fbox = ttk.LabelFrame(bottom, text="글꼴", padding=(10, 6))
+        fbox = BoxFrame(bottom, text="글꼴", padding=(10, 6))
         fbox.pack(side="left", fill="both", expand=True, padx=(0, 6))
         ttk.Label(fbox, text="글꼴").grid(row=0, column=0, sticky="w")
         self.font_var = tk.StringVar(value=self.work_font["family"])
@@ -1081,7 +1206,7 @@ class SettingsDialog(tk.Toplevel):
         scb.grid(row=1, column=1, padx=8, pady=1, sticky="w")
         scb.bind("<<ComboboxSelected>>", lambda e: self.on_font_change())
 
-        obox = ttk.LabelFrame(bottom, text="작업 현황 탭 옵션", padding=(10, 6))
+        obox = BoxFrame(bottom, text="작업 현황 탭 옵션", padding=(10, 6))
         obox.pack(side="left", fill="both", expand=True, padx=(6, 0))
         self.sc_var = tk.BooleanVar(value=(self.work.get("status_color", "on") == "on"))
         ttk.Checkbutton(obox, text="상태별 글자색 사용 (복사·생성·생략·실패)",
@@ -1094,12 +1219,31 @@ class SettingsDialog(tk.Toplevel):
                   text="※ 작업 현황 = 메인 화면 '작업 현황' 탭 전체(보기 줄·표의 빈 바탕·파일 목록 글씨) / "
                        "제목줄 = 표 맨 위 줄 / 선택 탭·제목 색 = 선택된 탭과 창 제목\n"
                        "※ 진행 현황 = 진행 문구('[1/3] 병합 …')·복사/생략/실패 숫자·마지막 실행 줄이 놓인 바탕과 글자\n"
-                       "※ '로그' 탭 색은 오른쪽 '로그 글자색 / 로그 배경색'에서 바꿉니다. 버튼과 진행 바는 기본 모양을 유지합니다.",
+                       "※ '로그' 탭 색은 오른쪽 '로그 글자색 / 로그 배경색'에서 바꿉니다. 버튼과 진행 바는 기본 모양을 유지합니다.\n"
+                       "※ 항목 박스 = 설정 창의 '작업 연도·경로 설정·복사 설정·글꼴…' 같은 네모 칸. 선 모양(사각 윤곽선 + 왼쪽 위 제목)은 그대로이고 색·굵기·제목 색만 바뀝니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(8, 0))
+
+    def add_color_row(self, parent, r, c, key, label, top_gap=1):
+        ttk.Label(parent, text=label).grid(row=r, column=c, sticky="w", pady=(top_gap, 1))
+        sw = tk.Label(parent, width=3, bg=self.work[key], relief="solid", bd=1)
+        sw.grid(row=r, column=c + 1, padx=6, pady=(top_gap, 1))
+        var = tk.StringVar(value=self.work[key])
+        ttk.Entry(parent, textvariable=var, width=9).grid(
+            row=r, column=c + 2, padx=6, pady=(top_gap, 1), sticky="ew")
+        ttk.Button(parent, text="선택", width=5,
+                   command=lambda k=key: self.choose(k)).grid(row=r, column=c + 3, pady=(top_gap, 1))
+        var.trace_add("write", lambda *a, k=key: self.on_color_change(k))
+        self.cvars[key] = var
+        self.swatches[key] = sw
+
+    def on_line_w(self):
+        self.work["line_w"] = int(self.lw_var.get())
+        self.preset_var.set(guess_preset(self.work))
+        self.preview()
 
     # ----- 창 크기 탭: [창 이름] [가로] × [세로] --(5cm)-- [현재 크기] [최소 크기 안내]
     def build_size(self):
-        box = ttk.LabelFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=(14, 8))
+        box = BoxFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=(14, 8))
         box.pack(fill="x")
         gap_px = int(round(self.winfo_fpixels("5c")))     # 5cm (화면 해상도에 맞춰 px로 환산)
         box.columnconfigure(6, weight=1)
@@ -1120,7 +1264,7 @@ class SettingsDialog(tk.Toplevel):
                 row=r, column=5, padx=(14, 0), sticky="w")
             self.wvars[key], self.hvars[key] = wv, hv
 
-        opt = ttk.LabelFrame(self.tab_size, text="옵션", padding=12)
+        opt = BoxFrame(self.tab_size, text="옵션", padding=12)
         opt.pack(fill="x", pady=(10, 0))
         self.auto_var = tk.BooleanVar(value=self.app.win_auto)
         ttk.Checkbutton(opt, text="창을 닫을 때 현재 크기를 자동으로 기억 (마우스로 늘리거나 줄인 크기 유지)",
@@ -1182,6 +1326,7 @@ class SettingsDialog(tk.Toplevel):
                 self.swatches[k].configure(bg=v)
             self.work[k] = v
         self.sc_var.set(self.work.get("status_color", "on") == "on")
+        self.lw_var.set(str(self.work["line_w"]))
         self._loading = False
         self.preset_var.set(name)
         self.preview()
@@ -1237,7 +1382,7 @@ class SettingsDialog(tk.Toplevel):
             messagebox.showerror(
                 "오류", f"자리표시자가 잘못되었습니다: {e}\n{{year}}, {{prev_year}}만 사용하세요.", parent=self)
             return
-        for key, label in THEME_KEYS:
+        for key, label in THEME_KEYS + BOX_KEYS:
             if not HEX_RE.match(self.cvars[key].get().strip()):
                 self.tv.select(self.tab_color)
                 messagebox.showerror("오류", f"'{label}' 값이 올바르지 않습니다.\n#rrggbb 형식으로 입력하세요. 예: #1a2b3c",
@@ -1476,10 +1621,13 @@ class App(tk.Tk):
         if hasattr(self, "tree"):
             self.style.configure("Treeview", rowheight=max(22, int(size * 2.4)))
             self.tree.header.sync()
+        restyle_boxes()
 
     # ----- 테마 적용 (버튼, 콤보 박스, 진행 바는 건드리지 않음)
     def apply_theme(self, t):
         self.theme = dict(t)
+        BOX_STYLE.update(line=t["line"], line_w=int(t["line_w"]), box_fg=t["box_fg"],
+                         box_bg=t["box_bg"], win_bg=t["win_bg"])
         st = self.style
         bg, fg = t["win_bg"], t["win_fg"]
         lbg, lfg = t["list_bg"], t["list_fg"]        # '작업 현황' 탭 전체의 배경/글자
@@ -1528,6 +1676,7 @@ class App(tk.Tk):
             except tk.TclError:
                 pass
         self.tabviews = alive
+        restyle_boxes()
 
     # ----- 표시 갱신
     def refresh_year_label(self):
