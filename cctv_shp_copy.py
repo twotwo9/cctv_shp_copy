@@ -42,7 +42,7 @@ def clamp_year(y):
 
 # ---------------- 창 크기 설정 ----------------
 WIN_KEYS = [("main", "메인 창"), ("settings", "설정 창"), ("history", "이전 내역 창")]
-WIN_DEFAULTS = {"main": (1040, 780), "settings": (1020, 860), "history": (1000, 560)}
+WIN_DEFAULTS = {"main": (1040, 780), "settings": (1447, 811), "history": (1000, 560)}
 WIN_MIN = {"main": (900, 600), "settings": (860, 560), "history": (700, 400)}
 WIDTH_CHOICES = ["800", "900", "1000", "1100", "1200", "1280", "1400", "1600", "1800", "1920"]
 HEIGHT_CHOICES = ["500", "600", "700", "780", "800", "860", "900", "1000", "1080"]
@@ -70,10 +70,11 @@ def sanitize_win(raw, root):
     return out
 
 
-# ---------------- 글꼴 (driving_log 스타일: 맑은 고딕 10pt 기준) ----------------
+# ---------------- 글꼴 (cctv_backup_config_2.json 기준: 맑은 고딕 10pt) ----------------
 FONT_CANDIDATES = ["맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic",
                    "Noto Sans CJK KR", "Noto Sans KR", "Segoe UI", "Arial"]
 FONT_SIZES = [9, 10, 11, 12, 13, 14]
+DEFAULT_FONT_FAMILY = "맑은 고딕"
 DEFAULT_FONT_SIZE = 10
 
 
@@ -84,6 +85,8 @@ def installed_families(root):
 
 def pick_font_family(root):
     avail = installed_families(root)
+    if DEFAULT_FONT_FAMILY in avail:
+        return DEFAULT_FONT_FAMILY
     if avail:
         return avail[0]
     return tkfont.nametofont("TkDefaultFont").actual("family")
@@ -140,15 +143,18 @@ BOX_KEYS = [
 ]
 LINE_W_CHOICES = ["1", "2", "3", "4", "5", "6"]
 
+DEFAULT_THEME = {
+    "win_fg": "#3b3226", "win_bg": "#f4efe6",
+    "list_fg": "#3b3226", "list_bg": "#f8f2e7", "head_fg": "#3b3226", "head_bg": "#e8dfcf",
+    "stat_fg": "#3b3226", "stat_bg": "#ece4d3", "tab": "#b07a2a",
+    "log_fg": "#3b3226", "log_bg": "#fbf8f1", "log_hl": "#b45309",
+    "copy": "#2f7d4f", "create": "#2a6fb0", "skip": "#9a8f80", "fail": "#b3382c",
+    "fail_bg": "#f6dcd6", "status_color": "on",
+    "line": "#bcb6ac", "line_w": 1, "box_fg": "#f9f9f9", "box_bg": "#0000ff",
+}
+
 PRESETS = {
-    "기본(밝게)": {
-        "win_fg": "#1f2f5c", "win_bg": "#f4f6fa",
-        "list_fg": "#222222", "list_bg": "#ffffff", "head_fg": "#1f2f5c", "head_bg": "#dce6f5",
-        "stat_fg": "#1f2f5c", "stat_bg": "#e9eef7", "tab": "#2b5fb8",
-        "log_fg": "#ffffff", "log_bg": "#000000", "log_hl": "#ffd93b",
-        "copy": "#0a7a2f", "create": "#0b5ed7", "skip": "#8a8a8a", "fail": "#c62828",
-        "fail_bg": "#fdecea", "status_color": "on",
-        "line": "#b4bacb", "line_w": 1, "box_fg": "#1f2f5c", "box_bg": "#f4f6fa"},
+    "기본(밝게)": dict(DEFAULT_THEME),
     "다크": {
         "win_fg": "#e6e6e6", "win_bg": "#2b2b2b",
         "list_fg": "#e6e6e6", "list_bg": "#1e1e1e", "head_fg": "#f2f2f2", "head_bg": "#3d3d3d",
@@ -183,7 +189,6 @@ PRESETS = {
         "line": "#bdb6ac", "line_w": 1, "box_fg": "#3b3226", "box_bg": "#f4efe6"},
 }
 CUSTOM_PRESET = "사용자 지정"
-DEFAULT_THEME = PRESETS["기본(밝게)"]
 
 
 def mix(c1, c2, t):
@@ -201,7 +206,6 @@ def sanitize_theme(raw):
     t = dict(DEFAULT_THEME)
     if isinstance(raw, dict):
         raw = dict(raw)
-        # 예전 설정: '작업 현황'(table_*)만 있고 '항목 영역'(list_*)이 없으면 table_*를 이어받음
         for new, old in (("list_fg", "table_fg"), ("list_bg", "table_bg")):
             if new not in raw and old in raw:
                 raw[new] = raw[old]
@@ -226,7 +230,6 @@ def sanitize_theme(raw):
             t["stat_fg"] = t["win_fg"]
         if "stat_bg" not in raw:
             t["stat_bg"] = mix(t["win_bg"], t["win_fg"], 0.06)
-        # 예전 설정에는 항목 윤곽선·제목 색이 없다: 창 색에서 이어받음 (기존 모양 유지)
         if "box_fg" not in raw:
             t["box_fg"] = t["win_fg"]
         if "box_bg" not in raw:
@@ -244,8 +247,6 @@ def guess_preset(theme):
 
 
 def tag_styles(t):
-    """작업 현황 항목(행) 스타일. 상태 x (짝수/홀수 줄) 조합마다 태그를 만들어 줄무늬를 표현.
-    상태별 글자색이 꺼져 있으면 모든 줄이 '작업 현황 글자색' 하나로 표시된다."""
     bg = t["list_bg"]
     alt = mix(bg, t["list_fg"], 0.07)
     if t.get("status_color", "on") == "on":
@@ -262,9 +263,6 @@ def tag_styles(t):
 
 # ---------------- 구분이 뚜렷한 탭 위젯 ----------------
 class TabView(tk.Frame):
-    """선택된 탭은 강조색 배경, 나머지는 제목줄 색(연한 파랑) 배경 + 은은한 글자.
-    모든 탭 내용을 같은 자리에 겹쳐 두고(grid) 선택한 것만 위로 올려, 처음부터 완전히 그려지게 한다."""
-
     def __init__(self, parent, theme):
         super().__init__(parent)
         self.theme = dict(theme)
@@ -313,14 +311,17 @@ class TabView(tk.Frame):
 
 
 # ---------------- 항목(박스): 윤곽선 색·굵기, 제목 글자/배경색 조절 가능 ----------------
-# 모양은 기존 LabelFrame과 같다: 사각 윤곽선 + 윗줄 왼쪽에 걸친 제목.
-BOX_STYLE = {"line": "#b4bacb", "line_w": 1, "box_fg": "#1f2f5c", "box_bg": "#f4f6fa", "win_bg": "#f4f6fa"}
+BOX_STYLE = {
+    "line": DEFAULT_THEME["line"],
+    "line_w": DEFAULT_THEME["line_w"],
+    "box_fg": DEFAULT_THEME["box_fg"],
+    "box_bg": DEFAULT_THEME["box_bg"],
+    "win_bg": DEFAULT_THEME["win_bg"],
+}
 BOXES = []
 
 
 class _BoxInner(tk.Frame):
-    """박스 안쪽 공간. 자식 위젯은 이 프레임에 넣고, pack/grid/place는 박스 전체에 적용된다."""
-
     def __init__(self, master, outer):
         super().__init__(master, bd=0, highlightthickness=0)
         self._outer = outer
@@ -383,7 +384,6 @@ class _Box:
 
 
 def BoxFrame(parent, text="", padding=0):
-    """ttk.LabelFrame 대신 쓰는 박스. 반환값에 자식 위젯을 넣고 pack/grid 한다."""
     return _Box(parent, text, padding).inner
 
 
@@ -463,8 +463,6 @@ def save_log(log_path, logged):
 
 
 def incremental_copy(source_folder, target_folder, log_path, on_progress=None, on_file=None):
-    """on_progress(done_bytes, total_bytes, done_files, total_files)
-       on_file(status, rel, size, note)  status: copying / copied / skipped / failed"""
     logged = load_log(log_path)
     copied, skipped, failed = [], [], []
 
@@ -527,38 +525,35 @@ MAX_HISTORY = 10
 MAX_RUNS = 30
 MAX_FILES_PER_RUN = 20000
 
+DEFAULT_YEAR = 2026
 GIS = r"D:\hasu-pc\02-GIS 관련 자료\02-동대문구 하수도 GIS (SHP) 파일\1-추가사항\CCTV촬영구간"
-# gpkg 3종(cur/prev/out)은 '파일 경로' 또는 '폴더 경로' 둘 다 지정할 수 있다.
 SETTINGS = {
     "cur_gpkg": ("금년 기동반 촬영 gpkg (파일/폴더)", GIS + r"\00-기동반 촬영\CCTV촬영구간 {year}년.gpkg", "file"),
     "prev_gpkg": ("전년도 통합본 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg", "file"),
     "out_gpkg": ("병합 결과 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
     "video_src": ("CCTV 영상 원본 폴더", r"Z:\01-CCTV촬영\01-기동반\{year}년", "dir"),
     "video_dst": ("CCTV 영상 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\03-CCTV영상\{year}년", "dir"),
-    "log_dir": ("복사이력 로그 폴더(자동 생성)", r"Z:\01-CCTV촬영\01-기동반\복사이력_log파일({year}년)", "dir"),
+    "log_dir": ("복사이력 로그 폴더(자동 생성)", r"Z:\01-CCTV촬영\01-기동반\00-복사이력_log파일", "dir"),
     "gis_dst": ("GPKG자료 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\06-GIS자료", "dir"),
     "shp_src": ("빗물받이 준설 SHP 원본 폴더", r"\\출장소3\d\02-GIS 관련 자료(2024-09-23)\SHP 구글 업로드 파일\{year}년", "dir"),
 }
 BUFFER_CHOICES = ["1", "4", "8", "16", "32"]
+DEFAULT_BUFFER_MB = 16
 
-# 설정 창 '경로 설정'의 묶음 (제목, [SETTINGS 키])
 PATH_GROUPS = [
     ("소스 폴더", ["video_src", "log_dir", "shp_src"]),
     ("타겟 폴더", ["video_dst", "gis_dst"]),
     ("GPKG 파일", ["cur_gpkg", "prev_gpkg", "out_gpkg"]),
 ]
 
-# gpkg 3종을 GPKG자료 대상 폴더(또는 지정 폴더)로 복사할지 여부와 대상 폴더
-#   (복사 여부 키, 대상 폴더 키, 이름)
 COPY_ITEMS = [
     ("copy_cur", "cur_target", "금년 기동반 촬영 gpkg"),
     ("copy_out", "out_target", "병합 결과 gpkg"),
     ("copy_shp", "shp_target", "빗물받이 준설 SHP 폴더"),
 ]
-# gpkg 파일 항목(폴더 복사인 SHP 제외)
 GPKG_ITEMS = [it for it in COPY_ITEMS if it[0] != "copy_shp"]
 COPY_DEFAULTS = {"copy_cur": False, "copy_out": True, "copy_shp": True}
-TARGET_DEFAULT = "{gis_dst}"      # = 'GPKG자료 대상 폴더'와 같은 폴더
+TARGET_DEFAULT = "{gis_dst}"
 
 
 def _load_json(path, default):
@@ -601,7 +596,6 @@ def resolve(template, year):
 
 
 def resolve_target(s, key, year):
-    """gpkg 복사 대상 폴더. 비었거나 {gis_dst}이면 'GPKG자료 대상 폴더'를 쓴다."""
     gis = resolve(s["gis_dst"], year)
     v = (s.get(key) or "").strip()
     if not v:
@@ -616,10 +610,7 @@ def check_exists(path, label, is_dir=False):
         raise FileNotFoundError(f"{label} 경로가 없습니다: {path}")
 
 
-# ---------------- gpkg 입력/출력 경로 찾기 (파일 또는 폴더 지정) ----------------
 def find_input(path, pattern):
-    """path가 파일이면 그대로, 폴더면 pattern(예: 'CCTV촬영_통합_2025년등록*.gpkg')에 맞는 파일을 찾는다.
-    여러 개면 가장 최근에 수정된 파일. 없으면 None."""
     if os.path.isfile(path):
         return path
     if os.path.isdir(path):
@@ -632,15 +623,12 @@ def find_input(path, pattern):
 
 
 def output_path(path, year):
-    """출력 경로가 폴더면 기본 파일명으로 그 폴더에 저장한다."""
     if os.path.isdir(path):
         return os.path.join(path, f"CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg")
     return path
 
 
-# ---------------- 출력 폴더 미리 만들기 (설정 저장 시 / 실행 직전) ----------------
 def output_dirs(year, s):
-    """작업 연도에 맞는 출력 폴더 목록 [(이름, 경로)]. 병합 결과는 파일 경로면 그 파일이 들어갈 폴더."""
     out = resolve(s["out_gpkg"], year)
     out_dir = os.path.dirname(out) if out.lower().endswith(".gpkg") else out
     lst = [
@@ -657,8 +645,6 @@ def output_dirs(year, s):
 
 
 def ensure_output_dirs(year, s):
-    """없는 출력 폴더만 만든다. (만든 목록, 실패 목록[(이름, 경로, 사유)]) 반환.
-    연결되지 않은 드라이브 등으로 실패해도 프로그램은 멈추지 않는다."""
     created, failed, seen = [], [], set()
     for name, path in output_dirs(year, s):
         if not path or path in seen:
@@ -712,7 +698,6 @@ class Ctx:
 def task_merge(year, s, ctx):
     print(f"\n===== [1] CCTV촬영 파일 병합 ({year}년) =====")
     if not s.get("copy_out", True):
-        # '병합 결과 gpkg' 체크 해제: 파일을 만들지 않고, 복사도 하지 않는다.
         print("[건너뜀] 병합 결과 gpkg를 만들지 않습니다 (GIS 파일 복사의 '병합 결과 gpkg' 체크 해제)")
         ctx.prog(1.0, "병합 건너뜀 (체크 해제)")
         return
@@ -722,7 +707,6 @@ def task_merge(year, s, ctx):
     prev_path = find_input(prev_set, f"CCTV촬영_통합_{year - 1}년등록*.gpkg")
     out_path = output_path(resolve(s["out_gpkg"], year), year)
 
-    # 입력 파일이 하나라도 없으면 오류로 멈추지 않고, 새 파일을 만들지 않은 채 이 작업만 건너뛴다.
     missing = []
     if prev_path is None:
         missing.append((f"{year - 1}년 통합본", prev_set))
@@ -783,7 +767,6 @@ def task_video(year, s, ctx):
 
 
 def copy_gpkgs(year, s, ctx):
-    """체크(V)된 gpkg만 각자의 대상 폴더로 복사한다. 체크 해제된 파일은 건너뛴다."""
     out_p = output_path(resolve(s["out_gpkg"], year), year)
     found = {
         "copy_cur": find_input(resolve(s["cur_gpkg"], year), f"CCTV촬영구간 {year}년*.gpkg"),
@@ -867,7 +850,6 @@ class QueueWriter:
 # ---------------- 현황 표 (Treeview + 색 지정 가능한 제목줄 + 줄무늬) ----------------
 FILTERS = ["전체", "복사", "생략", "실패"]
 HEADER_H = 28
-# 모든 열(제목줄 + 표 안 내용)을 가운데 정렬
 TREE_COLS = [("time", "시각", 70, "center"), ("task", "작업", 80, "center"),
              ("status", "상태", 60, "center"), ("file", "파일", 420, "center"),
              ("size", "크기", 80, "center"), ("note", "비고", 220, "center")]
@@ -884,14 +866,11 @@ def match_filter(status, flt):
 
 
 def setup_tree_field(style):
-    """Windows 기본 테마(vista)는 표의 빈 바탕을 항상 흰색으로 그려서 'fieldbackground'가 무시된다.
-    그래서 clam 테마의 표 바탕(field) 요소만 가져다 표 레이아웃에 끼워 넣는다.
-    (버튼·콤보 박스·진행 바 등 다른 위젯의 모양은 바뀌지 않는다.)"""
     try:
         try:
             style.element_create("CCTV.field", "from", "clam", "Treeview.field")
         except tk.TclError:
-            pass      # 이미 만들어져 있음
+            pass
         style.layout("Treeview", [
             ("CCTV.field", {"sticky": "nswe", "border": "1", "children": [
                 ("Treeview.padding", {"sticky": "nswe", "children": [
@@ -902,8 +881,6 @@ def setup_tree_field(style):
 
 
 class TreeHeader(tk.Frame):
-    """표 위의 제목줄(시각/작업/상태/파일...). 기본 표 머리글은 색을 바꿀 수 없어 직접 그린다."""
-
     def __init__(self, parent, tree, theme):
         super().__init__(parent, height=HEADER_H)
         self.tree = tree
@@ -995,7 +972,6 @@ class SettingsDialog(tk.Toplevel):
         self.configure(bg=self.work["win_bg"])
         self._loading = False
 
-        # 저장/취소 버튼 줄을 가장 먼저, 창 맨 아래(side=bottom)에 고정한다.
         btns = ttk.Frame(self, padding=(12, 6, 12, 12))
         btns.pack(side="bottom", fill="x")
         ttk.Button(btns, text="저장", width=9, command=self.on_save).pack(side="right", padx=4)
@@ -1023,7 +999,60 @@ class SettingsDialog(tk.Toplevel):
         self.deiconify()
         self.grab_set()
 
-    # ----- 기본 설정 탭: 작업 연도 -> 경로 설정 -> 복사 설정
+    def apply_theme_dict(self, theme_dict):
+        self._loading = True
+        for k, v in theme_dict.items():
+            if k in self.cvars:
+                self.cvars[k].set(v)
+                self.swatches[k].configure(bg=v)
+            self.work[k] = v
+        self.sc_var.set(self.work.get("status_color", "on") == "on")
+        self.lw_var.set(str(self.work["line_w"]))
+        self._loading = False
+        self.preset_var.set(guess_preset(self.work))
+        self.preview()
+
+    # ----- 탭별 기본값 복원
+    def reset_basic(self):
+        if not messagebox.askyesno(
+            "기본값 복원",
+            "'기본 설정' 탭(연도·경로·GIS 복사·복사 버퍼)을 기본값으로 되돌릴까요?",
+            parent=self,
+        ):
+            return
+        self.year_var.set(str(DEFAULT_YEAR))
+        for key, (_, default, _) in SETTINGS.items():
+            self.pvars[key].set(default)
+        for flag, key, _ in COPY_ITEMS:
+            self.fvars[flag].set(COPY_DEFAULTS[flag])
+            self.pvars[key].set(TARGET_DEFAULT)
+            self.sync_copy(flag, key)
+        self.buf_var.set(str(DEFAULT_BUFFER_MB))
+
+    def reset_color(self):
+        if not messagebox.askyesno(
+            "기본값 복원",
+            "'화면 색상' 탭(색상·윤곽선·글꼴·상태별 글자색)을 기본값으로 되돌릴까요?",
+            parent=self,
+        ):
+            return
+        self.apply_theme_dict(DEFAULT_THEME)
+        default_font = sanitize_font({}, self.app)
+        self.font_var.set(default_font["family"])
+        self.size_var.set(str(default_font["size"]))
+        self.on_font_change()
+
+    def reset_size(self):
+        if not messagebox.askyesno(
+            "기본값 복원",
+            "'창 크기' 탭(창 크기 및 자동 기억 옵션)을 기본값으로 되돌릴까요?",
+            parent=self,
+        ):
+            return
+        self.reset_sizes()
+        self.auto_var.set(True)
+
+    # ----- 기본 설정 탭
     def build_basic(self):
         top_row = ttk.Frame(self.tab_basic)
         top_row.pack(fill="x")
@@ -1069,7 +1098,7 @@ class SettingsDialog(tk.Toplevel):
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
         cbx = BoxFrame(self.tab_basic, padding=(8, 4),
-                             text="GIS 파일 만들기·복사  (V 체크한 항목만 처리 · 해제하면 건너뜀)")
+                       text="GIS 파일 만들기·복사  (V 체크한 항목만 처리 · 해제하면 건너뜀)")
         cbx.pack(fill="x", pady=(6, 0))
         cbx.columnconfigure(1, weight=1)
         self.fvars = {}
@@ -1105,6 +1134,10 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(buf, text="네트워크 드라이브는 4~16MB 권장", style="Sub.TLabel").grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
+        foot = ttk.Frame(self.tab_basic)
+        foot.pack(fill="x", pady=(8, 0))
+        ttk.Button(foot, text="기본값 복원", command=self.reset_basic).pack(side="right")
+
     def sync_copy(self, flag, key):
         self.pcombos[key].configure(state="normal" if self.fvars[flag].get() else "disabled")
 
@@ -1121,10 +1154,10 @@ class SettingsDialog(tk.Toplevel):
         if path:
             self.pvars[key].set(os.path.normpath(path))
 
-    # ----- 화면 색상 탭: 항상 글자색 -> 배경색 순서.
+    # ----- 화면 색상 탭
     def build_color(self):
         cbox = BoxFrame(self.tab_color, text="화면 색상  (#rrggbb 직접 입력 또는 [선택] 버튼)",
-                              padding=(12, 6))
+                        padding=(12, 6))
         cbox.pack(fill="x")
 
         ttk.Label(cbox, text="프리셋").grid(row=0, column=0, sticky="w")
@@ -1215,13 +1248,16 @@ class SettingsDialog(tk.Toplevel):
                              "('작업 현황 글자색'을 바꾸면 자동으로 꺼집니다)",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
-        ttk.Label(self.tab_color,
+        foot = ttk.Frame(self.tab_color)
+        foot.pack(fill="x", pady=(8, 0))
+        ttk.Label(foot,
                   text="※ 작업 현황 = 메인 화면 '작업 현황' 탭 전체(보기 줄·표의 빈 바탕·파일 목록 글씨) / "
                        "제목줄 = 표 맨 위 줄 / 선택 탭·제목 색 = 선택된 탭과 창 제목\n"
                        "※ 진행 현황 = 진행 문구('[1/3] 병합 …')·복사/생략/실패 숫자·마지막 실행 줄이 놓인 바탕과 글자\n"
                        "※ '로그' 탭 색은 오른쪽 '로그 글자색 / 로그 배경색'에서 바꿉니다. 버튼과 진행 바는 기본 모양을 유지합니다.\n"
                        "※ 항목 박스 = 설정 창의 '작업 연도·경로 설정·복사 설정·글꼴…' 같은 네모 칸. 선 모양(사각 윤곽선 + 왼쪽 위 제목)은 그대로이고 색·굵기·제목 색만 바뀝니다.",
-                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(8, 0))
+                  style="Sub.TLabel", justify="left").pack(side="left", anchor="w")
+        ttk.Button(foot, text="기본값 복원", command=self.reset_color).pack(side="right", anchor="s")
 
     def add_color_row(self, parent, r, c, key, label, top_gap=1):
         ttk.Label(parent, text=label).grid(row=r, column=c, sticky="w", pady=(top_gap, 1))
@@ -1241,11 +1277,11 @@ class SettingsDialog(tk.Toplevel):
         self.preset_var.set(guess_preset(self.work))
         self.preview()
 
-    # ----- 창 크기 탭: [창 이름] [가로] × [세로] --(5cm)-- [현재 크기] [최소 크기 안내]
+    # ----- 창 크기 탭
     def build_size(self):
         box = BoxFrame(self.tab_size, text="창마다 크기 지정 (가로 × 세로, px)", padding=(14, 8))
         box.pack(fill="x")
-        gap_px = int(round(self.winfo_fpixels("5c")))     # 5cm (화면 해상도에 맞춰 px로 환산)
+        gap_px = int(round(self.winfo_fpixels("5c")))
         box.columnconfigure(6, weight=1)
         self.wvars, self.hvars = {}, {}
         for r, (key, label) in enumerate(WIN_KEYS):
@@ -1271,10 +1307,13 @@ class SettingsDialog(tk.Toplevel):
                         variable=self.auto_var).pack(anchor="w")
         ttk.Button(opt, text="모든 창 기본 크기로", command=self.reset_sizes).pack(anchor="w", pady=(8, 0))
 
-        ttk.Label(self.tab_size,
+        foot = ttk.Frame(self.tab_size)
+        foot.pack(fill="x", pady=(10, 0))
+        ttk.Label(foot,
                   text="※ 메인 창은 저장하면 바로 바뀌고, 설정 창·이전 내역 창은 다음에 열 때 적용됩니다.\n"
                        "※ 입력한 크기는 최소 크기와 모니터 해상도 범위를 벗어날 수 없습니다.",
-                  style="Sub.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
+                  style="Sub.TLabel", justify="left").pack(side="left", anchor="w")
+        ttk.Button(foot, text="기본값 복원", command=self.reset_size).pack(side="right", anchor="s")
 
     def use_current(self, key):
         win = self.app if key == "main" else self
@@ -1289,7 +1328,6 @@ class SettingsDialog(tk.Toplevel):
             self.hvars[key].set(str(h))
 
     def read_sizes(self):
-        """입력값을 검사해 {key: (w, h)} 반환. 문제가 있으면 ValueError(메시지)."""
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         out = {}
         for key, label in WIN_KEYS:
@@ -1319,17 +1357,8 @@ class SettingsDialog(tk.Toplevel):
         self.preview()
 
     def set_preset(self, name):
-        self._loading = True
-        for k, v in PRESETS[name].items():
-            if k in self.cvars:
-                self.cvars[k].set(v)
-                self.swatches[k].configure(bg=v)
-            self.work[k] = v
-        self.sc_var.set(self.work.get("status_color", "on") == "on")
-        self.lw_var.set(str(self.work["line_w"]))
-        self._loading = False
-        self.preset_var.set(name)
-        self.preview()
+        if name in PRESETS:
+            self.apply_theme_dict(PRESETS[name])
 
     def on_preset(self):
         name = self.preset_var.get()
@@ -1343,7 +1372,6 @@ class SettingsDialog(tk.Toplevel):
         if HEX_RE.match(v):
             self.work[key] = v.lower()
             self.swatches[key].configure(bg=v)
-            # '작업 현황 글자색'을 바꾸면 그 색이 바로 보이도록 상태별 글자색을 끈다
             if key == "list_fg" and self.work.get("status_color") == "on":
                 self.work["status_color"] = "off"
                 self.sc_var.set(False)
@@ -1481,13 +1509,12 @@ class App(tk.Tk):
         self.settings = {k: last.get(k, v[1]) for k, v in SETTINGS.items()}
         self.settings.update({k: last.get(k, TARGET_DEFAULT) for _, k, _ in COPY_ITEMS})
         self.flags = {f: bool(last.get(f, d)) for f, d in COPY_DEFAULTS.items()}
-        self.buffer_mb = int(last.get("buffer", 16))
-        self.year = clamp_year(last.get("year", datetime.date.today().year))
+        self.buffer_mb = int(last.get("buffer", DEFAULT_BUFFER_MB))
+        self.year = clamp_year(last.get("year", DEFAULT_YEAR))
         self.theme = sanitize_theme(self.cfg.get("theme"))
         self.win_size = sanitize_win(self.cfg.get("win_size"), self)
-        self.win_auto = bool(self.cfg.get("win_auto", False))
+        self.win_auto = bool(self.cfg.get("win_auto", True))
 
-        # 글꼴: 이름 있는 글꼴을 만들어 두고 크기/종류를 바꾸면 화면 전체가 따라오게 함
         self.font_choices = installed_families(self)
         self.font = sanitize_font(self.cfg.get("font"), self)
         self.f_bold = tkfont.Font(root=self, name="UIBold", family=self.font["family"],
@@ -1500,14 +1527,12 @@ class App(tk.Tk):
         self.counts = {"복사": 0, "생략": 0, "실패": 0}
         self.run = None
 
-        self.style = ttk.Style(self)   # 기본 테마 유지 (버튼/진행 바 모양 변경 없음)
-        setup_tree_field(self.style)   # 표의 빈 바탕(흰색)도 색을 바꿀 수 있게 함
+        self.style = ttk.Style(self)
+        setup_tree_field(self.style)
         self.apply_font(self.font)
 
-        # --- 창 제목 (driving_log 스타일: 크고 굵은 파란 제목)
         ttk.Label(self, text=APP_TITLE, style="Title.TLabel").pack(anchor="w", padx=16, pady=(14, 0))
 
-        # --- 상단 바 (설정 버튼은 맨 오른쪽)
         top = ttk.Frame(self, padding=(12, 10, 12, 10))
         top.pack(fill="x")
         top.columnconfigure(4, weight=1)
@@ -1529,12 +1554,10 @@ class App(tk.Tk):
             row=0, column=4, padx=3, sticky="w")
         ttk.Button(top, text="설정", width=9, command=self.open_settings).grid(row=0, column=5, sticky="e")
 
-        # --- 하단: 마지막 실행 줄 (side=bottom 으로 먼저 배치해 창이 줄어도 항상 보이게 함)
         self.last_run_var = tk.StringVar()
         ttk.Label(self, textvariable=self.last_run_var, style="Panel.TLabel", anchor="w",
                   padding=(12, 6)).pack(side="bottom", fill="x", padx=12, pady=(0, 10))
 
-        # --- 진행 바
         pf = ttk.Frame(self, padding=(12, 0))
         pf.pack(fill="x")
         pf.columnconfigure(0, weight=1)
@@ -1544,7 +1567,6 @@ class App(tk.Tk):
         ttk.Label(pf, textvariable=self.pct_var, width=7, anchor="e", font="UIBold").grid(
             row=0, column=1, padx=(8, 0))
 
-        # --- 진행 현황 패널: 진행 문구 + 복사/생략/실패 숫자 (진행 현황 색 적용)
         panel = ttk.Frame(self, style="Panel.TFrame", padding=(12, 6))
         panel.pack(fill="x", padx=12, pady=(6, 0))
         self.status_var = tk.StringVar(value="대기 중")
@@ -1560,7 +1582,6 @@ class App(tk.Tk):
         self.banner_var = tk.StringVar()
         ttk.Label(cf, textvariable=self.banner_var, style="PanelSub.TLabel").pack(side="right")
 
-        # --- 탭: 작업 현황 / 로그 (남는 공간만 차지하고, 창이 줄면 이 영역이 먼저 줄어든다)
         self.main_tabs = TabView(self, self.theme)
         self.main_tabs.pack(fill="both", expand=True, padx=12, pady=(8, 4))
         self.tabviews.append(self.main_tabs)
@@ -1596,9 +1617,7 @@ class App(tk.Tk):
         center_on_screen(self, w, h)
         self.deiconify()
 
-    # ----- 창 크기 기억 / 적용
     def remember_size(self, key, win):
-        """창을 닫을 때 현재 크기를 저장 (자동 기억 옵션이 켜져 있을 때)."""
         win.update_idletasks()
         self.win_size[key] = clamp_size(key, win.winfo_width(), win.winfo_height(), self)
         self.persist()
@@ -1607,7 +1626,6 @@ class App(tk.Tk):
         w, h = self.win_size["main"]
         self.geometry(f"{w}x{h}")
 
-    # ----- 글꼴 적용 (이름 있는 글꼴을 갱신하면 모든 위젯이 따라옴)
     def apply_font(self, font):
         global HEADER_H
         fam, size = font["family"], int(font["size"])
@@ -1623,14 +1641,13 @@ class App(tk.Tk):
             self.tree.header.sync()
         restyle_boxes()
 
-    # ----- 테마 적용 (버튼, 콤보 박스, 진행 바는 건드리지 않음)
     def apply_theme(self, t):
         self.theme = dict(t)
         BOX_STYLE.update(line=t["line"], line_w=int(t["line_w"]), box_fg=t["box_fg"],
                          box_bg=t["box_bg"], win_bg=t["win_bg"])
         st = self.style
         bg, fg = t["win_bg"], t["win_fg"]
-        lbg, lfg = t["list_bg"], t["list_fg"]        # '작업 현황' 탭 전체의 배경/글자
+        lbg, lfg = t["list_bg"], t["list_fg"]
         sbg, sfg = t["stat_bg"], t["stat_fg"]
         sub = mix(fg, bg, 0.35)
         rowh = max(22, int(self.font["size"] * 2.4))
@@ -1645,12 +1662,10 @@ class App(tk.Tk):
         st.configure("TCheckbutton", background=bg, foreground=fg)
         st.configure("TSeparator", background=mix(fg, bg, 0.6))
 
-        # 진행 현황 영역 (진행 문구 / 복사·생략·실패 숫자 / 마지막 실행 줄)
         st.configure("Panel.TFrame", background=sbg)
         st.configure("Panel.TLabel", background=sbg, foreground=sfg)
         st.configure("PanelSub.TLabel", background=sbg, foreground=mix(sfg, sbg, 0.35))
 
-        # '작업 현황' 탭: 보기 줄 + 표 바탕(빈 영역 포함) + 파일 목록 글씨가 같은 글자/배경 색을 따른다
         st.configure("Status.TFrame", background=lbg)
         st.configure("Status.TLabel", background=lbg, foreground=lfg)
         st.configure("Status.TCheckbutton", background=lbg, foreground=lfg)
@@ -1678,7 +1693,6 @@ class App(tk.Tk):
         self.tabviews = alive
         restyle_boxes()
 
-    # ----- 표시 갱신
     def refresh_year_label(self):
         self.year_label_var.set(f"작업 연도: {self.year}년")
 
@@ -1711,7 +1725,6 @@ class App(tk.Tk):
             f"마지막 실행 : {run.get('end', run.get('start'))} · {run.get('year')}년 · {run.get('task')} · "
             f"소요 {run.get('duration', '?')}{'' if run.get('ok', True) else ' · 오류/중단'}")
 
-    # ----- 창 열기
     def open_settings(self):
         SettingsDialog(self)
 
@@ -1725,7 +1738,6 @@ class App(tk.Tk):
         if text is not None:
             self.status_var.set(text)
 
-    # ----- 출력 폴더 미리 만들기 (저장 시 / 실행 직전 공통)
     def make_output_dirs(self, when):
         created, failed = ensure_output_dirs(self.year, {**self.settings, **self.flags})
         for name, path in created:
@@ -1734,7 +1746,6 @@ class App(tk.Tk):
             self.append(f"[경고] ({when}) {name} 폴더를 만들지 못했습니다: {path} ({why})\n")
         return created, failed
 
-    # ----- 설정 적용
     def apply_all(self, year, paths, buffer_mb, theme, font, sizes, auto, flags):
         global BUFFER_MB
         self.year = year
@@ -1794,7 +1805,6 @@ class App(tk.Tk):
         self.log.see("end")
         self.log.configure(state="disabled")
 
-    # ----- 실행 결과 기록
     def handle_rec(self, rec):
         self.records.append(rec)
         status = rec[2]
@@ -1858,7 +1868,6 @@ class App(tk.Tk):
         self.update_counters()
         self.after(100, self.poll_queue)
 
-    # ----- 실행
     def on_run(self):
         global BUFFER_MB
         BUFFER_MB = self.buffer_mb
