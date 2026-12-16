@@ -31,7 +31,7 @@ shutil.copyfileobj = _copyfileobj_patched
 
 
 # ---------------- 연도 범위 ----------------
-YEAR_MIN = 2025
+YEAR_MIN = 2026
 YEAR_MAX = 2100
 YEAR_CHOICES = [str(y) for y in range(YEAR_MIN, YEAR_MAX + 1)]
 
@@ -428,20 +428,20 @@ SETTINGS = {
     "out_gpkg": ("병합 결과 gpkg (파일/폴더)", GIS + r"\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg", "file"),
     "video_src": ("CCTV 영상 원본 폴더", r"Z:\01-CCTV촬영\01-기동반\{year}년", "dir"),
     "video_dst": ("CCTV 영상 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\03-CCTV영상\{year}년", "dir"),
-    "log_dir": ("복사이력 로그 폴더 (없으면 자동 생성)", r"Z:\01-CCTV촬영\01-기동반\복사이력_log파일({year}년)", "dir"),
-    "gis_dst": ("GIS자료 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\06-GIS자료", "dir"),
+    "log_dir": ("복사이력 로그 폴더(자동 생성)", r"Z:\01-CCTV촬영\01-기동반\복사이력_log파일({year}년)", "dir"),
+    "gis_dst": ("GPKG자료 대상 폴더(구글드라이브)", r"G:\내 드라이브\01-출장소 공유폴더\06-GIS자료", "dir"),
     "shp_src": ("빗물받이 준설 SHP 원본 폴더", r"\\출장소3\d\02-GIS 관련 자료(2024-09-23)\SHP 구글 업로드 파일\{year}년", "dir"),
 }
 BUFFER_CHOICES = ["1", "4", "8", "16", "32"]
 
 # 설정 창 '경로 설정'의 묶음 (제목, [SETTINGS 키])
 PATH_GROUPS = [
-    ("소스 파일", ["video_src", "log_dir", "shp_src"]),
-    ("타겟 파일", ["video_dst"]),
-    ("GPKG 파일", ["gis_dst", "cur_gpkg", "prev_gpkg", "out_gpkg"]),
+    ("소스 폴더", ["video_src", "log_dir", "shp_src"]),
+    ("타겟 폴더", ["video_dst", "gis_dst"]),
+    ("GPKG 파일", ["cur_gpkg", "prev_gpkg", "out_gpkg"]),
 ]
 
-# gpkg 3종을 GIS자료 대상 폴더(또는 지정 폴더)로 복사할지 여부와 대상 폴더
+# gpkg 3종을 GPKG자료 대상 폴더(또는 지정 폴더)로 복사할지 여부와 대상 폴더
 #   (복사 여부 키, 대상 폴더 키, 이름)
 COPY_ITEMS = [
     ("copy_cur", "cur_target", "금년 기동반 촬영 gpkg"),
@@ -451,7 +451,7 @@ COPY_ITEMS = [
 # gpkg 파일 항목(폴더 복사인 SHP 제외)
 GPKG_ITEMS = [it for it in COPY_ITEMS if it[0] != "copy_shp"]
 COPY_DEFAULTS = {"copy_cur": False, "copy_out": True, "copy_shp": True}
-TARGET_DEFAULT = "{gis_dst}"      # = 'GIS자료 대상 폴더'와 같은 폴더
+TARGET_DEFAULT = "{gis_dst}"      # = 'GPKG자료 대상 폴더'와 같은 폴더
 
 
 def _load_json(path, default):
@@ -494,7 +494,7 @@ def resolve(template, year):
 
 
 def resolve_target(s, key, year):
-    """gpkg 복사 대상 폴더. 비었거나 {gis_dst}이면 'GIS자료 대상 폴더'를 쓴다."""
+    """gpkg 복사 대상 폴더. 비었거나 {gis_dst}이면 'GPKG자료 대상 폴더'를 쓴다."""
     gis = resolve(s["gis_dst"], year)
     v = (s.get(key) or "").strip()
     if not v:
@@ -539,7 +539,7 @@ def output_dirs(year, s):
     lst = [
         ("CCTV 영상 대상", resolve(s["video_dst"], year)),
         ("복사이력 로그", resolve(s["log_dir"], year)),
-        ("GIS자료 대상", resolve(s["gis_dst"], year)),
+        ("GPKG자료 대상", resolve(s["gis_dst"], year)),
     ]
     if s.get("copy_out", True):
         lst.insert(1, ("병합 결과 gpkg", out_dir))
@@ -958,7 +958,7 @@ class SettingsDialog(tk.Toplevel):
 
         ttk.Label(box, text="※ gpkg 3종은 파일 경로 대신 폴더 경로만 지정해도 됩니다. "
                             "폴더면 연도에 맞는 파일을 찾아 쓰고, 입력 파일이 없으면 병합을 건너뜁니다.\n"
-                            "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·복사이력 로그·GIS자료 대상)는 자동으로 만듭니다.",
+                            "※ 저장할 때와 실행 직전에, 없는 출력 폴더(영상 대상·병합 결과·복사이력 로그·GPKG자료 대상)는 자동으로 만듭니다.",
                   style="Sub.TLabel", justify="left").pack(anchor="w", pady=(2, 0))
 
         cbx = ttk.LabelFrame(self.tab_basic, padding=(8, 4),
@@ -984,7 +984,7 @@ class SettingsDialog(tk.Toplevel):
             self.pvars[key] = var
             self.pcombos[key] = cb
             self.fvars[flag] = fv
-        ttk.Label(cbx, text="※ 대상 폴더 기본값 {gis_dst} = 위 'GIS자료 대상 폴더'와 같은 폴더. 다른 폴더를 직접 지정해도 됩니다.\n※ 병합 결과 gpkg: 해제하면 파일을 만들지 않고 복사도 하지 않음 / 금년 기동반 촬영 gpkg: 직접 만드는 파일이 아니라 복사만 해당 / SHP 폴더: 원본 폴더를 복사만 함",
+        ttk.Label(cbx, text="※ 대상 폴더 기본값 {gis_dst} = 위 'GPKG자료 대상 폴더'와 같은 폴더. 다른 폴더를 직접 지정해도 됩니다.\n※ 병합 결과 gpkg: 해제하면 파일을 만들지 않고 복사도 하지 않음 / 금년 기동반 촬영 gpkg: 직접 만드는 파일이 아니라 복사만 해당 / SHP 폴더: 원본 폴더를 복사만 함",
                   style="Sub.TLabel").grid(row=len(COPY_ITEMS), column=0, columnspan=4, sticky="w", pady=(4, 0))
         for flag, key, _ in COPY_ITEMS:
             self.sync_copy(flag, key)
