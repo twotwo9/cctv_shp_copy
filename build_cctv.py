@@ -48,7 +48,7 @@ if os.path.isfile(a.icon):
 else:
     print(f"[알림] 아이콘 파일이 없어 exe 아이콘을 기본값으로 둡니다: {a.icon}")
 # 창(제목 표시줄) 아이콘용 파일을 배포 폴더에 함께 넣는다.
-for res in ("cctv.ico", "cctv_icon.png"):
+for res in ("cctv.ico", "cctv_icon.png", "cctv_icon_40.png"):
     if os.path.isfile(res):
         cmd += ["--add-data", os.path.abspath(res) + SEP + "."]
     else:

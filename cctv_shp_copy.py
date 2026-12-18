@@ -1536,6 +1536,18 @@ def apply_window_icon(win):
         pass
 
 
+# ---------------- 메인 화면 제목 왼쪽 로고 [LOGO-PATCH] ----------------
+def load_title_logo(win):
+    # cctv_icon_40.png 를 읽어 PhotoImage 로 돌려준다. 파일이 없으면 None(제목만 표시).
+    try:
+        p = _find_res("cctv_icon_40.png")
+        if p:
+            return tk.PhotoImage(master=win, file=p)
+    except Exception:
+        pass
+    return None
+
+
 class App(tk.Tk):
     # [BUILD-PATCH] 3: 화면 동작 중 예기치 못한 오류를 알리고 기록
     def report_callback_exception(self, exc, val, tb):
@@ -1589,7 +1601,8 @@ class App(tk.Tk):
         setup_tree_field(self.style)
         self.apply_font(self.font)
 
-        ttk.Label(self, text=APP_TITLE, style="Title.TLabel").pack(anchor="w", padx=16, pady=(14, 0))
+        self.title_logo = load_title_logo(self)
+        ttk.Label(self, text="  " + APP_TITLE, image=self.title_logo or "", compound="left", style="Title.TLabel").pack(anchor="w", padx=16, pady=(14, 0))
 
         top = ttk.Frame(self, padding=(12, 10, 12, 10))
         top.pack(fill="x")
