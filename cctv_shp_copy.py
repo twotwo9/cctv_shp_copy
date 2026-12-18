@@ -1,3 +1,11 @@
+# [BUILD-PATCH] 1: 콘솔 없는 exe 대응
+import sys as _sys
+import os as _os
+if _sys.stdout is None:
+    _sys.stdout = open(_os.devnull, "w", encoding="utf-8")
+if _sys.stderr is None:
+    _sys.stderr = open(_os.devnull, "w", encoding="utf-8")
+
 import geopandas as gpd
 import pandas as pd
 import datetime
@@ -518,7 +526,11 @@ def incremental_copy(source_folder, target_folder, log_path, on_progress=None, o
 
 
 # ---------------- 설정 / 작업 이력 파일 ----------------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# [BUILD-PATCH] 2: exe로 실행하면 exe가 있는 폴더를 기준으로 한다
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(BASE_DIR, "cctv_backup_config.json")
 HISTORY_FILE = os.path.join(BASE_DIR, "cctv_backup_history.json")
 MAX_HISTORY = 10
@@ -1493,9 +1505,55 @@ class HistoryDialog(tk.Toplevel):
 APP_TITLE = "CCTV촬영 일괄처리 / SHP파일 생성"
 
 
+# ---------------- 창(제목 표시줄) 아이콘 [ICON-PATCH] ----------------
+def _find_res(name):
+    bases = []
+    if getattr(sys, "_MEIPASS", None):
+        bases.append(sys._MEIPASS)
+    if getattr(sys, "frozen", False):
+        bases.append(os.path.dirname(sys.executable))
+    bases.append(os.path.dirname(os.path.abspath(__file__)))
+    for b in bases:
+        p = os.path.join(b, name)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def apply_window_icon(win):
+    # 설정/이전 내역 창까지 같은 아이콘 적용. 파일이 없으면 조용히 건너뜀.
+    try:
+        ico = _find_res("cctv.ico")
+        if ico and os.name == "nt":
+            win.iconbitmap(default=ico)
+            return
+        png = _find_res("cctv_icon.png")
+        if png:
+            img = tk.PhotoImage(file=png)
+            win.iconphoto(True, img)
+            win._icon_img = img
+    except Exception:
+        pass
+
+
 class App(tk.Tk):
+    # [BUILD-PATCH] 3: 화면 동작 중 예기치 못한 오류를 알리고 기록
+    def report_callback_exception(self, exc, val, tb):
+        import traceback
+        msg = "".join(traceback.format_exception(exc, val, tb))
+        try:
+            with open(os.path.join(BASE_DIR, "cctv_error.log"), "a", encoding="utf-8") as f:
+                f.write(f"[{now_str()}]\n{msg}\n")
+        except Exception:
+            pass
+        try:
+            messagebox.showerror("오류", f"예기치 못한 오류가 발생했습니다.\n{val}\n\n자세한 내용: cctv_error.log")
+        except Exception:
+            pass
+
     def __init__(self):
         super().__init__()
+        apply_window_icon(self)
         self.title(APP_TITLE)
         self.withdraw()
         self.q = queue.Queue()
