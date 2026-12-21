@@ -1,3 +1,11 @@
+# [BUILD-PATCH] 1: 콘솔 없는 exe 대응
+import sys as _sys
+import os as _os
+if _sys.stdout is None:
+    _sys.stdout = open(_os.devnull, "w", encoding="utf-8")
+if _sys.stderr is None:
+    _sys.stderr = open(_os.devnull, "w", encoding="utf-8")
+
 import geopandas as gpd
 import pandas as pd
 import datetime
@@ -518,7 +526,11 @@ def incremental_copy(source_folder, target_folder, log_path, on_progress=None, o
 
 
 # ---------------- 설정 / 작업 이력 파일 ----------------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# [BUILD-PATCH] 2: exe로 실행하면 exe가 있는 폴더를 기준으로 한다
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(BASE_DIR, "cctv_backup_config.json")
 HISTORY_FILE = os.path.join(BASE_DIR, "cctv_backup_history.json")
 MAX_HISTORY = 10
@@ -983,10 +995,12 @@ class SettingsDialog(tk.Toplevel):
         self.tab_basic = self.tv.add("기본 설정", padding=12)
         self.tab_color = self.tv.add("화면 색상", padding=12)
         self.tab_size = self.tv.add("창 크기", padding=14)
+        self.tab_screen = self.tv.add("화면 설정", padding=14)
 
         self.build_basic()
         self.build_color()
         self.build_size()
+        self.build_screen()
 
         self.bind("<Escape>", lambda e: self.on_cancel())
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
@@ -1383,7 +1397,287 @@ class SettingsDialog(tk.Toplevel):
         self.app.apply_theme(self.work)
 
     # ----- 저장 / 취소
+    # ----- [SCREEN-PATCH] 화면 설정 탭 v2
+    def build_screen(self):
+        app = self.app
+        st = dict(app.title_style)
+        self.orig_title = dict(st)
+        self._title_loading = True
+        self._pv_w = 0
+        self._pv_img = None
+        self.tvars = {
+            "use_image": tk.BooleanVar(value=st["use_image"]),
+            "image": tk.StringVar(value=st["image"]),
+            "img_w": tk.StringVar(value=str(st["img_w"])),
+            "img_h": tk.StringVar(value=str(st["img_h"])),
+            "keep_ratio": tk.BooleanVar(value=st["keep_ratio"]),
+            "img_align": tk.StringVar(value=st["img_align"]),
+            "img_x": tk.StringVar(value=str(st["img_x"])),
+            "img_y": tk.StringVar(value=str(st["img_y"])),
+            "follow": tk.BooleanVar(value=st["follow"]),
+            "font": tk.StringVar(value=st["font"] or TITLE_AUTO),
+            "size": tk.StringVar(value=str(st["size"]) if st["size"] else TITLE_AUTO),
+            "color": tk.StringVar(value=st["color"] or TITLE_AUTO),
+            "align": tk.StringVar(value=st["align"]),
+            "x": tk.StringVar(value=str(st["x"])),
+            "y": tk.StringVar(value=str(st["y"])),
+        }
+        v = self.tvars
+        page = self.tab_screen
+        page.columnconfigure(0, weight=1, uniform="scr")
+        page.columnconfigure(1, weight=1, uniform="scr")
+        aligns = (("왼쪽", "left"), ("가운데", "center"), ("오른쪽", "right"))
+
+        # ---- 왼쪽: 메인 화면 이미지 (크기·위치)
+        ibox = _box_frame(page, "메인 화면 이미지", (12, 6))
+        ibox.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        ibox.columnconfigure(1, weight=1)
+        ttk.Checkbutton(ibox, text="이미지 표시", variable=v["use_image"]).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(ibox, text="이미지 파일").grid(row=1, column=0, sticky="w", pady=3)
+        ttk.Entry(ibox, textvariable=v["image"]).grid(row=1, column=1, sticky="ew", padx=6, pady=3)
+        brow = ttk.Frame(ibox)
+        brow.grid(row=2, column=1, sticky="w", padx=6)
+        ttk.Button(brow, text="찾아보기", width=9, command=self.pick_title_image).pack(side="left")
+        ttk.Button(brow, text="기본 이미지", width=11, command=lambda: v["image"].set("")).pack(side="left", padx=4)
+        ttk.Label(ibox, text="사용 가능한 파일: " + image_types_text() + "\n칸이 비어 있으면 기본 이미지를 씁니다.",
+                  style="Sub.TLabel", justify="left").grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 6))
+        ttk.Label(ibox, text="크기").grid(row=4, column=0, sticky="w", pady=3)
+        srow = ttk.Frame(ibox)
+        srow.grid(row=4, column=1, sticky="w", padx=6, pady=3)
+        ttk.Label(srow, text="가로").pack(side="left")
+        self.sp_img_w = ttk.Spinbox(srow, from_=16, to=400, width=5, textvariable=v["img_w"])
+        self.sp_img_w.pack(side="left", padx=(4, 10))
+        ttk.Label(srow, text="세로").pack(side="left")
+        ttk.Spinbox(srow, from_=16, to=300, width=5, textvariable=v["img_h"]).pack(side="left", padx=(4, 4))
+        ttk.Label(srow, text="px").pack(side="left")
+        ttk.Checkbutton(ibox, text="가로세로 비율 유지 (세로 크기 기준)", variable=v["keep_ratio"]).grid(
+            row=5, column=1, sticky="w", padx=6)
+        ttk.Label(ibox, text="가로 위치").grid(row=6, column=0, sticky="w", pady=(8, 3))
+        arow = ttk.Frame(ibox)
+        arow.grid(row=6, column=1, sticky="w", padx=6, pady=(8, 3))
+        for text, val in aligns:
+            ttk.Radiobutton(arow, text=text, value=val, variable=v["img_align"]).pack(side="left", padx=(0, 10))
+        ttk.Label(ibox, text="간격").grid(row=7, column=0, sticky="w", pady=3)
+        prow = ttk.Frame(ibox)
+        prow.grid(row=7, column=1, sticky="w", padx=6, pady=3)
+        ttk.Label(prow, text="가로").pack(side="left")
+        ttk.Spinbox(prow, from_=-1000, to=2000, width=6, textvariable=v["img_x"]).pack(side="left", padx=(4, 10))
+        ttk.Label(prow, text="위쪽").pack(side="left")
+        ttk.Spinbox(prow, from_=0, to=300, width=5, textvariable=v["img_y"]).pack(side="left", padx=(4, 4))
+        ttk.Label(prow, text="px").pack(side="left")
+
+        # ---- 오른쪽: 제목 글씨 (글꼴·색·위치)
+        fbox = _box_frame(page, "제목 글씨", (12, 6))
+        fbox.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        ttk.Label(fbox, text="글꼴").grid(row=0, column=0, sticky="w", pady=3)
+        ttk.Combobox(fbox, textvariable=v["font"], state="readonly", width=22,
+                     values=[TITLE_AUTO] + list(app.font_choices)).grid(row=0, column=1, sticky="w", padx=6, pady=3)
+        ttk.Label(fbox, text="크기").grid(row=1, column=0, sticky="w", pady=3)
+        szrow = ttk.Frame(fbox)
+        szrow.grid(row=1, column=1, sticky="w", padx=6, pady=3)
+        ttk.Combobox(szrow, textvariable=v["size"], width=8,
+                     values=[TITLE_AUTO] + [str(n) for n in range(10, 49, 2)]).pack(side="left")
+        ttk.Label(szrow, text="pt").pack(side="left", padx=4)
+        ttk.Label(fbox, text="글자색").grid(row=2, column=0, sticky="w", pady=3)
+        crow = ttk.Frame(fbox)
+        crow.grid(row=2, column=1, sticky="w", padx=6, pady=3)
+        self.title_swatch = tk.Label(crow, width=3, relief="solid", bd=1)
+        self.title_swatch.pack(side="left")
+        ttk.Entry(crow, textvariable=v["color"], width=11).pack(side="left", padx=6)
+        ttk.Button(crow, text="선택", width=5, command=self.pick_title_color).pack(side="left")
+        ttk.Button(crow, text="자동", width=5, command=lambda: v["color"].set(TITLE_AUTO)).pack(side="left", padx=4)
+        ttk.Checkbutton(fbox, text="이미지 옆에 자동으로 붙이기 (이미지를 따라 이동)", variable=v["follow"]).grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=(10, 3))
+        ttk.Label(fbox, text="가로 위치").grid(row=4, column=0, sticky="w", pady=3)
+        tarow = ttk.Frame(fbox)
+        tarow.grid(row=4, column=1, sticky="w", padx=6, pady=3)
+        self.text_pos_widgets = []
+        for text, val in aligns:
+            rb = ttk.Radiobutton(tarow, text=text, value=val, variable=v["align"])
+            rb.pack(side="left", padx=(0, 10))
+            self.text_pos_widgets.append(rb)
+        ttk.Label(fbox, text="간격").grid(row=5, column=0, sticky="w", pady=3)
+        tprow = ttk.Frame(fbox)
+        tprow.grid(row=5, column=1, sticky="w", padx=6, pady=3)
+        ttk.Label(tprow, text="가로").pack(side="left")
+        sx = ttk.Spinbox(tprow, from_=-1000, to=2000, width=6, textvariable=v["x"])
+        sx.pack(side="left", padx=(4, 10))
+        ttk.Label(tprow, text="위쪽").pack(side="left")
+        sy = ttk.Spinbox(tprow, from_=0, to=300, width=5, textvariable=v["y"])
+        sy.pack(side="left", padx=(4, 4))
+        ttk.Label(tprow, text="px").pack(side="left")
+        self.text_pos_widgets += [sx, sy]
+        ttk.Label(fbox, text="이미지와 글씨는 각각 따로 위치를 정합니다.\n(자동으로 붙이기를 끄면 글씨 위치를 직접 정할 수 있습니다.)",
+                  style="Sub.TLabel", justify="left").grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
+        # ---- 미리보기 (메인 화면 제목 부분을 줄여서 표시)
+        pv = _box_frame(page, "미리보기 (메인 화면 제목 부분, 축소)", (12, 6))
+        pv.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.pv_canvas = tk.Canvas(pv, height=80, bd=0, highlightthickness=1)
+        self.pv_canvas.pack(fill="x")
+        self.pv_canvas.bind("<Configure>", self._on_preview_configure)
+
+        foot = ttk.Frame(page)
+        foot.grid(row=2, column=0, columnspan=2, sticky="ew", pady=8)
+        ttk.Label(foot, text="바꾸는 즉시 메인 화면에도 미리 반영됩니다. [저장]으로 확정, [취소]하면 원래대로 돌아갑니다.",
+                  style="Sub.TLabel").pack(side="left")
+        ttk.Button(foot, text="기본값으로", command=self.reset_screen).pack(side="right")
+
+        self._title_loading = False
+        for var in v.values():
+            var.trace_add("write", lambda *a: self.on_title_change())
+        self.update_screen_state()
+        self.refresh_title_swatch()
+
+    def read_screen(self):
+        v = self.tvars
+
+        def num(key, label, lo, hi):
+            try:
+                n = int(v[key].get().strip())
+            except ValueError:
+                raise ValueError(f"'{label}' 은(는) 숫자로 입력하세요.")
+            if not lo <= n <= hi:
+                raise ValueError(f"'{label}' 은(는) {lo}~{hi} 사이여야 합니다.")
+            return n
+
+        img = v["image"].get().strip()
+        if img and not os.path.isfile(img):
+            raise ValueError("이미지 파일을 찾을 수 없습니다:\n" + img)
+        col = v["color"].get().strip()
+        if col == TITLE_AUTO:
+            col = ""
+        if col and not HEX_RE.match(col):
+            raise ValueError("글자색은 #rrggbb 형식 또는 (자동) 이어야 합니다. 예: #1a2b3c")
+        fam = v["font"].get().strip()
+        fam = "" if fam == TITLE_AUTO else fam
+        sz = v["size"].get().strip()
+        size = 0 if sz in ("", TITLE_AUTO) else num("size", "글씨 크기", 8, 72)
+        return {"use_image": bool(v["use_image"].get()), "image": img,
+                "img_w": num("img_w", "이미지 가로", 16, 400), "img_h": num("img_h", "이미지 세로", 16, 300),
+                "keep_ratio": bool(v["keep_ratio"].get()),
+                "img_align": v["img_align"].get(),
+                "img_x": num("img_x", "이미지 가로 간격", -1000, 2000),
+                "img_y": num("img_y", "이미지 위쪽 간격", 0, 300),
+                "follow": bool(v["follow"].get()),
+                "font": fam, "size": size, "color": col.lower(),
+                "align": v["align"].get(),
+                "x": num("x", "글씨 가로 간격", -1000, 2000), "y": num("y", "글씨 위쪽 간격", 0, 300)}
+
+    def update_screen_state(self):
+        keep = bool(self.tvars["keep_ratio"].get())
+        self.sp_img_w.configure(state="disabled" if keep else "normal")
+        st = "disabled" if self.tvars["follow"].get() else "normal"
+        for w in self.text_pos_widgets:
+            w.configure(state=st)
+
+    def refresh_title_swatch(self):
+        col = self.tvars["color"].get().strip()
+        if not HEX_RE.match(col):
+            col = self.app.theme.get("tab", "#888888")
+        self.title_swatch.configure(bg=col)
+
+    def on_title_change(self):
+        if self._title_loading:
+            return
+        self.update_screen_state()
+        self.refresh_title_swatch()
+        try:
+            st = self.read_screen()
+        except ValueError:
+            self.draw_title_preview(None)
+            return
+        self.app.set_title_style(st)
+        self.draw_title_preview(st)
+
+    def _on_preview_configure(self, e):
+        if e.width != self._pv_w:
+            self._pv_w = e.width
+            self.draw_title_preview()
+
+    def draw_title_preview(self, st="auto"):
+        c = self.pv_canvas
+        app = self.app
+        c.delete("all")
+        c.configure(bg=app.theme["win_bg"], highlightbackground=app.theme.get("line", "#999999"))
+        if st == "auto":
+            try:
+                st = self.read_screen()
+            except ValueError:
+                st = None
+        cw = max(200, c.winfo_width())
+        if st is None:
+            c.create_text(10, 10, anchor="nw", fill=app.theme["win_fg"], text="입력값을 확인하세요.")
+            return
+        s = cw / max(600, app.winfo_width())
+        iw = ih = 0
+        p = None
+        if st["use_image"]:
+            p = logo_path(st["image"])
+            dims = logo_dims(self, p, st["img_w"], st["img_h"], st["keep_ratio"]) if p else None
+            if dims:
+                iw, ih = dims
+        fam = st["font"] or app.font["family"]
+        size = st["size"] or (int(app.font["size"]) + 6)
+        real = tkfont.Font(root=self, family=fam, size=size, weight="bold")
+        tw, th = real.measure(APP_TITLE), real.metrics("linespace")
+        (ix, iy), (tx, ty), H = compute_title_layout(st, max(600, app.winfo_width()), iw, ih, tw, th)
+        c.configure(height=max(50, int(H * s) + 6))
+        if iw:
+            self._pv_img = make_logo(self, p, max(1, int(iw * s)), max(1, int(ih * s)))
+            if self._pv_img is not None:
+                c.create_image(int(ix * s), int(iy * s), anchor="nw", image=self._pv_img)
+        pvf = tkfont.Font(root=self, family=fam, size=max(6, int(round(size * s))), weight="bold")
+        c.create_text(int(tx * s), int(ty * s), anchor="nw", text=APP_TITLE, font=pvf,
+                      fill=st["color"] or app.theme["tab"])
+
+    def validate_screen(self):
+        try:
+            self.app.set_title_style(self.read_screen())
+        except ValueError as e:
+            self.tv.select(self.tab_screen)
+            messagebox.showerror("오류", str(e), parent=self)
+            return False
+        return True
+
+    def pick_title_image(self):
+        cur = self.tvars["image"].get().strip()
+        init = os.path.dirname(cur) if cur and os.path.isdir(os.path.dirname(cur)) else None
+        if pil_ok():
+            types = [("그림 파일", "*.png *.jpg *.jpeg *.gif *.bmp *.webp *.ico"), ("모든 파일", "*.*")]
+        else:
+            types = [("그림 파일 (PNG, GIF)", "*.png *.gif"), ("모든 파일", "*.*")]
+        path = filedialog.askopenfilename(parent=self, initialdir=init, title="메인 화면 이미지 선택", filetypes=types)
+        if path:
+            self.tvars["image"].set(os.path.normpath(path))
+
+    def pick_title_color(self):
+        cur = self.tvars["color"].get().strip()
+        res = colorchooser.askcolor(color=cur if HEX_RE.match(cur) else self.app.theme.get("tab"),
+                                    parent=self, title="제목 글자색")
+        if res and res[1]:
+            self.tvars["color"].set(res[1].lower())
+
+    def reset_screen(self):
+        d = DEFAULT_TITLE_STYLE
+        v = self.tvars
+        self._title_loading = True
+        for k in ("use_image", "keep_ratio", "follow"):
+            v[k].set(d[k])
+        for k in ("img_w", "img_h", "img_x", "img_y", "x", "y"):
+            v[k].set(str(d[k]))
+        v["image"].set("")
+        v["img_align"].set(d["img_align"])
+        v["align"].set(d["align"])
+        v["font"].set(TITLE_AUTO)
+        v["size"].set(TITLE_AUTO)
+        v["color"].set(TITLE_AUTO)
+        self._title_loading = False
+        self.on_title_change()
+
     def on_cancel(self):
+        self.app.set_title_style(self.orig_title)
         self.app.apply_font(self.orig_font)
         self.app.apply_theme(self.orig_theme)
         if self.app.win_auto:
@@ -1421,6 +1715,8 @@ class SettingsDialog(tk.Toplevel):
         except ValueError as e:
             self.tv.select(self.tab_size)
             messagebox.showerror("오류", str(e), parent=self)
+            return
+        if not self.validate_screen():
             return
         self.app.apply_all(int(y), paths, int(self.buf_var.get()), self.work, self.work_font,
                            sizes, self.auto_var.get(), {f: v.get() for f, v in self.fvars.items()})
@@ -1493,9 +1789,201 @@ class HistoryDialog(tk.Toplevel):
 APP_TITLE = "CCTV촬영 일괄처리 / SHP파일 생성"
 
 
+# ---------------- 창(제목 표시줄) 아이콘 [ICON-PATCH] ----------------
+def _find_res(name):
+    bases = []
+    if getattr(sys, "_MEIPASS", None):
+        bases.append(sys._MEIPASS)
+    if getattr(sys, "frozen", False):
+        bases.append(os.path.dirname(sys.executable))
+    bases.append(os.path.dirname(os.path.abspath(__file__)))
+    for b in bases:
+        p = os.path.join(b, name)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def apply_window_icon(win):
+    # 설정/이전 내역 창까지 같은 아이콘 적용. 파일이 없으면 조용히 건너뜀.
+    try:
+        ico = _find_res("cctv.ico")
+        if ico and os.name == "nt":
+            win.iconbitmap(default=ico)
+            return
+        png = _find_res("cctv_icon.png")
+        if png:
+            img = tk.PhotoImage(file=png)
+            win.iconphoto(True, img)
+            win._icon_img = img
+    except Exception:
+        pass
+
+
+# ---------------- 메인 화면 제목 왼쪽 로고 [LOGO-PATCH] ----------------
+def load_title_logo(win):
+    # cctv_icon_40.png 를 읽어 PhotoImage 로 돌려준다. 파일이 없으면 None(제목만 표시).
+    try:
+        p = _find_res("cctv_icon_40.png")
+        if p:
+            return tk.PhotoImage(master=win, file=p)
+    except Exception:
+        pass
+    return None
+
+
+# ---------------- 메인 화면 제목(이미지+글씨) 설정 [SCREEN-PATCH] v2 ----------------
+TITLE_AUTO = "(자동)"
+DEFAULT_TITLE_STYLE = {"use_image": True, "image": "", "img_w": 40, "img_h": 40, "keep_ratio": True,
+                       "img_align": "left", "img_x": 0, "img_y": 14,
+                       "follow": True,
+                       "font": "", "size": 0, "color": "",
+                       "align": "left", "x": 0, "y": 14}
+
+
+def sanitize_title_style(raw):
+    st = dict(DEFAULT_TITLE_STYLE)
+    if not isinstance(raw, dict):
+        return st
+
+    def _int(key, lo, hi):
+        try:
+            n = int(raw.get(key, st[key]))
+            if lo <= n <= hi:
+                st[key] = n
+        except (TypeError, ValueError):
+            pass
+
+    for k in ("use_image", "keep_ratio", "follow"):
+        if k in raw:
+            st[k] = bool(raw[k])
+    for k in ("image", "font"):
+        if isinstance(raw.get(k), str):
+            st[k] = raw[k].strip()
+    if isinstance(raw.get("color"), str) and HEX_RE.match(raw["color"].strip()):
+        st["color"] = raw["color"].strip().lower()
+    for k in ("img_align", "align"):
+        if raw.get(k) in ("left", "center", "right"):
+            st[k] = raw[k]
+    _int("img_w", 16, 400)
+    _int("img_h", 16, 300)
+    _int("size", 0, 72)
+    _int("img_x", -1000, 2000)
+    _int("img_y", 0, 300)
+    _int("x", -1000, 2000)
+    _int("y", 0, 300)
+    return st
+
+
+def pil_ok():
+    try:
+        import PIL.Image
+        import PIL.ImageTk
+        return True
+    except Exception:
+        return False
+
+
+def image_types_text():
+    if pil_ok():
+        return "PNG, JPG(JPEG), GIF, BMP, WEBP, ICO"
+    return "PNG, GIF  (JPG 등은 Pillow 설치 후 사용 가능)"
+
+
+def logo_path(path):
+    if path and os.path.isfile(path):
+        return path
+    return _find_res("cctv_icon_40.png") or _find_res("cctv_icon.png")
+
+
+def logo_dims(win, p, w, h, keep):
+    # 화면에 표시할 최종 크기 (가로, 세로). 읽을 수 없는 그림이면 None.
+    try:
+        try:
+            from PIL import Image
+            with Image.open(p) as im:
+                ow, oh = im.size
+        except Exception:
+            t = tk.PhotoImage(master=win, file=p)
+            ow, oh = t.width(), t.height()
+        if keep:
+            return max(1, round(ow * h / oh)), int(h)
+        return int(w), int(h)
+    except Exception:
+        return None
+
+
+def make_logo(win, p, fw, fh):
+    try:
+        from PIL import Image, ImageTk
+        im = Image.open(p).convert("RGBA").resize((max(1, int(fw)), max(1, int(fh))), Image.LANCZOS)
+        return ImageTk.PhotoImage(im, master=win)
+    except Exception:
+        try:
+            img = tk.PhotoImage(master=win, file=p)
+            f = fh / max(1, img.height())
+            if f >= 1.5:
+                img = img.zoom(round(f))
+            elif f <= 0.67:
+                img = img.subsample(max(1, round(1 / f)))
+            return img
+        except Exception:
+            return None
+
+
+def compute_title_layout(st, W, iw, ih, tw, th):
+    # 이미지와 글씨의 위치를 각각 계산한다. 반환: (이미지 x,y), (글씨 x,y), 제목줄 높이
+    def px(align, off, w):
+        if align == "right":
+            return W - 16 - w - off
+        if align == "center":
+            return (W - w) // 2 + off
+        return 16 + off
+
+    if iw:
+        ix, iy = px(st["img_align"], st["img_x"], iw), st["img_y"]
+    else:
+        ix = iy = 0
+    if st["follow"]:
+        if iw:
+            if st["img_align"] == "right":
+                tx = ix - 10 - tw
+            else:
+                tx = ix + iw + 10
+            ty = max(0, iy + (ih - th) // 2)
+        else:
+            tx, ty = px("left", 0, tw), st["y"]
+    else:
+        tx, ty = px(st["align"], st["x"], tw), st["y"]
+    H = max((iy + ih) if iw else 0, ty + th) + 8
+    return (ix, iy), (tx, ty), H
+
+
+def _box_frame(parent, text, padding):
+    bf = globals().get("BoxFrame")
+    if bf:
+        return bf(parent, text=text, padding=padding)
+    return ttk.LabelFrame(parent, text=text, padding=padding)
+
+
 class App(tk.Tk):
+    # [BUILD-PATCH] 3: 화면 동작 중 예기치 못한 오류를 알리고 기록
+    def report_callback_exception(self, exc, val, tb):
+        import traceback
+        msg = "".join(traceback.format_exception(exc, val, tb))
+        try:
+            with open(os.path.join(BASE_DIR, "cctv_error.log"), "a", encoding="utf-8") as f:
+                f.write(f"[{now_str()}]\n{msg}\n")
+        except Exception:
+            pass
+        try:
+            messagebox.showerror("오류", f"예기치 못한 오류가 발생했습니다.\n{val}\n\n자세한 내용: cctv_error.log")
+        except Exception:
+            pass
+
     def __init__(self):
         super().__init__()
+        apply_window_icon(self)
         self.title(APP_TITLE)
         self.withdraw()
         self.q = queue.Queue()
@@ -1514,6 +2002,7 @@ class App(tk.Tk):
         self.theme = sanitize_theme(self.cfg.get("theme"))
         self.win_size = sanitize_win(self.cfg.get("win_size"), self)
         self.win_auto = bool(self.cfg.get("win_auto", True))
+        self.title_style = sanitize_title_style(self.cfg.get("title"))
 
         self.font_choices = installed_families(self)
         self.font = sanitize_font(self.cfg.get("font"), self)
@@ -1531,7 +2020,7 @@ class App(tk.Tk):
         setup_tree_field(self.style)
         self.apply_font(self.font)
 
-        ttk.Label(self, text=APP_TITLE, style="Title.TLabel").pack(anchor="w", padx=16, pady=(14, 0))
+        self.build_title_bar()
 
         top = ttk.Frame(self, padding=(12, 10, 12, 10))
         top.pack(fill="x")
@@ -1772,6 +2261,72 @@ class App(tk.Tk):
                     f"경로·GIS 복사·색상·글꼴·창 크기 적용\n")
         self.make_output_dirs("저장 시")
 
+    # ----- [SCREEN-PATCH] 메인 화면 제목줄(이미지 + 글씨) v2
+    def build_title_bar(self):
+        self.title_row = ttk.Frame(self, height=60)
+        self.title_row.pack(fill="x")
+        self.title_logo_lbl = ttk.Label(self.title_row)
+        self.title_text_lbl = ttk.Label(self.title_row, text=APP_TITLE, style="Title.TLabel")
+        self.title_font = None
+        self._title_img = None
+        self._img_wh = (0, 0)
+        self._title_W = 0
+        self.title_row.bind("<Configure>", self._on_title_row_configure)
+        self.apply_title_style()
+
+    def _on_title_row_configure(self, e):
+        if e.width != self._title_W:
+            self._title_W = e.width
+            self.layout_title()
+
+    def set_title_style(self, st):
+        self.title_style = sanitize_title_style(st)
+        self.apply_title_style()
+
+    def apply_title_style(self):
+        st = self.title_style
+        self._title_img = None
+        self._img_wh = (0, 0)
+        if st["use_image"]:
+            p = logo_path(st["image"])
+            dims = logo_dims(self, p, st["img_w"], st["img_h"], st["keep_ratio"]) if p else None
+            if dims:
+                img = make_logo(self, p, dims[0], dims[1])
+                if img is not None:
+                    self._title_img = img
+                    self._img_wh = dims
+        if self._title_img is not None:
+            self.title_logo_lbl.configure(image=self._title_img)
+        if st["font"] or st["size"]:
+            fam = st["font"] or self.font["family"]
+            size = st["size"] or (int(self.font["size"]) + 6)
+            if self.title_font is None:
+                self.title_font = tkfont.Font(root=self, family=fam, size=size, weight="bold")
+            else:
+                self.title_font.configure(family=fam, size=size)
+            self.title_text_lbl.configure(font=self.title_font)
+        else:
+            self.title_text_lbl.configure(font="")
+        self.title_text_lbl.configure(foreground=st["color"] or "")
+        self.layout_title()
+
+    def layout_title(self):
+        st = self.title_style
+        W = self._title_W or max(self.winfo_width(), 600)
+        iw, ih = self._img_wh if self._title_img is not None else (0, 0)
+        if (st["font"] or st["size"]) and self.title_font is not None:
+            f = self.title_font
+        else:
+            f = tkfont.nametofont("UITitle")
+        tw, th = f.measure(APP_TITLE), f.metrics("linespace")
+        (ix, iy), (tx, ty), H = compute_title_layout(st, W, iw, ih, tw, th)
+        if iw:
+            self.title_logo_lbl.place(x=ix, y=iy)
+        else:
+            self.title_logo_lbl.place_forget()
+        self.title_text_lbl.place(x=tx, y=ty)
+        self.title_row.configure(height=H)
+
     def persist(self):
         self.cfg["last"] = {**self.settings, **self.flags, "task": self.task_var.get(),
                             "buffer": self.buffer_mb, "year": self.year}
@@ -1779,6 +2334,7 @@ class App(tk.Tk):
         self.cfg["font"] = dict(self.font)
         self.cfg["win_size"] = {k: list(v) for k, v in self.win_size.items()}
         self.cfg["win_auto"] = self.win_auto
+        self.cfg["title"] = dict(self.title_style)
         try:
             save_config(self.cfg)
         except Exception as e:

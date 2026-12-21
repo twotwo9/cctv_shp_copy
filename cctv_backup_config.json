@@ -35,14 +35,14 @@
   ]
  },
  "last": {
-  "video_src": "Z:\\01-CCTV촬영\\01-기동반\\{year}년",
-  "log_dir": "Z:\\01-CCTV촬영\\01-기동반\\00-복사이력_log파일",
-  "shp_src": "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년",
-  "video_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\03-CCTV영상\\{year}년",
-  "gis_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\06-GIS자료",
   "cur_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\00-기동반 촬영\\CCTV촬영구간 {year}년.gpkg",
   "prev_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{prev_year}년등록(서울시_2018년누락).gpkg",
   "out_gpkg": "D:\\hasu-pc\\02-GIS 관련 자료\\02-동대문구 하수도 GIS (SHP) 파일\\1-추가사항\\CCTV촬영구간\\CCTV촬영_통합_{year}년등록(서울시_2018년누락).gpkg",
+  "video_src": "Z:\\01-CCTV촬영\\01-기동반\\{year}년",
+  "video_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\03-CCTV영상\\{year}년",
+  "log_dir": "Z:\\01-CCTV촬영\\01-기동반\\00-복사이력_log파일",
+  "gis_dst": "G:\\내 드라이브\\01-출장소 공유폴더\\06-GIS자료",
+  "shp_src": "\\\\출장소3\\d\\02-GIS 관련 자료(2024-09-23)\\SHP 구글 업로드 파일\\{year}년",
   "cur_target": "{gis_dst}",
   "out_target": "{gis_dst}",
   "shp_target": "{gis_dst}",
@@ -83,8 +83,8 @@
  },
  "win_size": {
   "main": [
-   900,
-   781
+   1011,
+   761
   ],
   "settings": [
    1447,
@@ -99,12 +99,18 @@
  "title": {
   "use_image": true,
   "image": "",
-  "img_h": 100,
+  "img_w": 40,
+  "img_h": 212,
+  "keep_ratio": true,
+  "img_align": "left",
+  "img_x": 33,
+  "img_y": 14,
+  "follow": false,
   "font": "",
-  "size": 0,
+  "size": 26,
   "color": "",
-  "align": "left",
-  "x": 50,
-  "y": 0
+  "align": "center",
+  "x": 123,
+  "y": 83
  }
 }
